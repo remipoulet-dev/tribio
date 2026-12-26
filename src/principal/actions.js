@@ -89,16 +89,23 @@ function brancherActions(page) {
     }
   }
 
+  // « enJeu » : les fichiers du seul dossier à ranger, ou rien pour tout ranger.
   // La fenêtre envoie seulement ce qui est coché. Les destinations viennent du dernier aperçu :
   // ce qui est rangé est donc exactement ce qui a été montré.
-  repondre('tribio:ranger', (_evenement, coches, aJeter) => seul(async () => {
+  repondre('tribio:ranger', (_evenement, coches, aJeter, enJeu) => seul(async () => {
     const jeter = new Set(aJeter);
     const garder = new Set(coches);
-    const possibles = dernierApercu.deplacements.filter((d) => !jeter.has(d.source));
+    const concernes = enJeu === undefined ? null : new Set(enJeu);
+    const possibles = dernierApercu.deplacements.filter((d) => !jeter.has(d.source) && (concernes?.has(d.source) ?? true));
     // Ce qui reste décoché est un refus. Sans rien de coché, on jette seulement : ce n'est pas un choix.
     const laisses = garder.size > 0 ? possibles.filter((d) => !garder.has(d.source)) : [];
     if (garder.size > 0) {
-      enregistrer({ ...reglages, refus: noterRefus({ refus: reglages.refus, laisses, apercu: dernierApercu, fichiers: lecture.fichiers }) });
+      // Les dossiers pas encore rangés ne sont pas des refus.
+      const montre = concernes === null ? dernierApercu : {
+        deplacements: possibles,
+        familles: dernierApercu.familles.filter((f) => possibles.some((d) => d.regle.famille === f.id)),
+      };
+      enregistrer({ ...reglages, refus: noterRefus({ refus: reglages.refus, laisses, apercu: montre, fichiers: lecture.fichiers }) });
     }
     const resultat = await ranger({
       deplacements: possibles.filter((d) => garder.has(d.source)),
