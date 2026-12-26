@@ -1,6 +1,6 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 6 faite, en attente d'accord.
+**Où on en est :** étape 7 en cours. L'installateur est prêt, il reste à l'essayer sur de vrais PC.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -9,7 +9,7 @@
 | 3 | Choix des dossiers et aperçu | Faite |
 | 4 | Rangement réel, historique et annulation | Faite |
 | 5 | Écrans Règles et Options | Faite |
-| 6 | Guide, thèmes et icône | Faite, en attente d'accord |
+| 6 | Guide, thèmes et icône | Faite |
 | 7 | Installateur, essayé sur un autre PC | En cours |
 
 ## Étape 1 (26 décembre 2026)
@@ -127,7 +127,7 @@
 
 **Fait**
 
-- Installateur Windows fabriqué par GitHub (`npm run installateur`) et joint à chaque version publiée dans [Releases](https://github.com/remipoulet-dev/tribio/releases).
+- Installateur Windows fabriqué par GitHub (`npm run installateur`) et joint aux versions publiées dans [Releases](https://github.com/remipoulet-dev/tribio/releases).
 - À chaque changement, GitHub installe Tribio sur une machine Windows, range et annule de faux fichiers, puis désinstalle.
 - Mode essai avec de faux fichiers, proposé dès la première page du guide. Aucun vrai dossier n'est lu avant ce choix.
 
@@ -138,5 +138,6 @@
 
 **À faire**
 
-- Essayer l'installateur sur un vrai PC, puis sur un autre.
-- Publier la première version dans Releases, pour avoir un lien durable. En attendant, l'installateur d'essai est joint à l'essai Windows de la demande d'ajout, pendant 90 jours.
+- Essayer l'installateur sur le PC de Rémi (pas encore confirmé), puis sur un autre.
+- Choisir comment l'envoyer aux amies : le dépôt est privé, elles ne peuvent pas y télécharger.
+- Publier la première version dans Releases, pour avoir un lien durable. En attendant, l'installateur d'essai est joint à chaque essai Windows, dans l'onglet Actions, pendant 90 jours.

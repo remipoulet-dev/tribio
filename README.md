@@ -2,11 +2,11 @@
 
 Application Windows qui range les fichiers du Bureau et des Téléchargements selon vos règles, avec aperçu et annulation.
 
-Pour l'instant, Tribio analyse les dossiers choisis, montre un aperçu, range ce que tu coches et peut tout annuler. Les règles, les exceptions et la couleur se changent dans l'application. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
+Pour l'instant, Tribio analyse les dossiers choisis, montre un aperçu, range ce que tu coches et peut tout annuler. Les règles, les exceptions, le thème et la couleur se changent dans l'application. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
 
 ## Installer Tribio
 
-1. Ouvrir la page [Releases](https://github.com/remipoulet-dev/tribio/releases) et télécharger `Tribio-Setup-….exe`.
+1. Se connecter à GitHub, ouvrir le dernier essai réussi dans [Actions](https://github.com/remipoulet-dev/tribio/actions/workflows/essai-windows.yml) et télécharger `Tribio-Setup-….exe`, tout en bas de la page. Plus tard, il sera dans [Releases](https://github.com/remipoulet-dev/tribio/releases).
 2. L'ouvrir. Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Au premier lancement, choisir **Essayer avec de faux fichiers** pour découvrir sans risque.
 
