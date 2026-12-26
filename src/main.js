@@ -1,7 +1,7 @@
 // Point de départ de Tribio : ouvre la fenêtre de l'application.
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('node:path');
-const { brancherActions } = require('./principal/actions');
+const { brancherActions, estOccupe } = require('./principal/actions');
 
 const PAGE = path.join(__dirname, 'interface', 'index.html');
 
@@ -33,15 +33,28 @@ function ouvrirFenetre() {
   fenetre.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   fenetre.webContents.on('will-navigate', (evenement) => evenement.preventDefault());
 
+  // On ne ferme pas au milieu d'un rangement.
+  fenetre.on('close', (evenement) => { if (estOccupe()) evenement.preventDefault(); });
+
   // On attend que la page soit prête pour éviter un flash blanc.
   fenetre.once('ready-to-show', () => fenetre.show());
   fenetre.loadFile(PAGE);
 }
 
-app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
-  brancherActions(PAGE);
-  ouvrirFenetre();
-});
+// Un seul Tribio ouvert à la fois : deux rangements en même temps mélangeraient l'historique.
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    const [fenetre] = BrowserWindow.getAllWindows();
+    if (fenetre?.isMinimized()) fenetre.restore();
+    fenetre?.focus();
+  });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    brancherActions(PAGE);
+    ouvrirFenetre();
+  });
+} else {
+  app.quit();
+}
 
 app.on('window-all-closed', () => app.quit());

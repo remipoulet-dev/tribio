@@ -1,7 +1,8 @@
 // Affiche les écrans et réagit aux clics. Les décisions de tri sont prises ailleurs (src/tri).
 import { el, icone, tuile } from './elements.js';
 import {
-  enListe, exemples, fichiers, nomDestination, pluriel, pourquoi, raisonLisible, REFUS, tailleLisible,
+  dateLisible, echecLisible, enListe, exemples, fichiers, nomDestination, nomDuDossier, pluriel, pourquoi,
+  pourquoiSupprimer, raisonLisible, REFUS, tailleLisible,
 } from './textes.js';
 
 const TYPES = {
@@ -21,6 +22,9 @@ const etat = {
   message: null,
   choix: {}, // familles renommées ou coupées
   decoches: new Set(), // chemins des fichiers à laisser en place
+  aJeter: new Set(), // chemins des fichiers à mettre à la Corbeille
+  bilan: null, // résultat du dernier rangement ou de la dernière annulation
+  historique: [],
 };
 
 const ecran = document.getElementById('ecran');
@@ -36,7 +40,7 @@ async function demander(action) {
   try {
     await action();
   } catch {
-    etat.message = "Tribio n'a pas réussi à terminer. Aucun fichier n'a bougé. Réessaie en cliquant sur Analyser.";
+    etat.message = "Tribio n'a pas réussi à terminer. Regarde l'Historique pour voir ce qui a bougé, puis relance l'analyse.";
   }
   etat.occupe = false;
   afficher();
@@ -44,16 +48,45 @@ async function demander(action) {
 
 async function analyser() {
   etat.apercu = await window.tribio.analyser(etat.choix);
+  etat.historique = await window.tribio.historique();
+  const encoreProposes = new Set(etat.apercu.suppressions.map((s) => s.source));
+  etat.aJeter = new Set([...etat.aJeter].filter((source) => encoreProposes.has(source)));
 }
+
+const ranger = () => demander(async () => {
+  const resultat = await window.tribio.ranger(aRanger().filter(estCoche).map((d) => d.source), [...etat.aJeter]);
+  const faits = [
+    resultat.ranges > 0 ? pluriel(resultat.ranges, 'fichier rangé', 'fichiers rangés') : null,
+    resultat.jetes > 0 ? `${resultat.jetes} à la Corbeille` : null,
+  ].filter(Boolean);
+  etat.bilan = {
+    titre: faits.length > 0 ? enListe(faits) : "Aucun fichier n'a bougé",
+    refus: resultat.refus,
+    lot: resultat.ranges > 0 ? resultat.lot : null,
+  };
+  await analyser();
+}).then(() => window.scrollTo(0, 0));
+
+const annuler = (idLot, idElement) => demander(async () => {
+  const { remis, refus } = await window.tribio.annuler(idLot, idElement);
+  etat.bilan = {
+    titre: remis > 0 ? `${pluriel(remis, 'fichier remis', 'fichiers remis')} en place` : "Aucun fichier n'a bougé",
+    refus,
+    lot: null,
+  };
+  await analyser();
+});
 
 function allerA(nom) {
   etat.ecran = nom;
+  etat.bilan = null;
   afficher();
   window.scrollTo(0, 0);
   ecran.focus();
 }
 
 const lancerAnalyse = () => demander(async () => {
+  etat.bilan = null;
   await analyser();
   etat.ecran = 'apercu';
 }).then(() => window.scrollTo(0, 0));
@@ -97,6 +130,47 @@ function avertissements() {
   return el('div', { role: 'status' }, lignes.map((ligne) => el('p', { className: 'carte alerte' }, ligne)));
 }
 
+function carteBilan() {
+  if (!etat.bilan) return null;
+  const { titre, refus, lot } = etat.bilan;
+  return el('section', { id: 'bilan', className: 'carte alerte', role: 'status' },
+    el('div', { className: 'entete' },
+      el('div', {}, el('h2', {}, titre)),
+      lot ? el('button', { type: 'button', className: 'secondaire', disabled: etat.occupe, onclick: () => annuler(lot) }, 'Annuler') : null),
+    refus.length > 0 ? el('p', {}, `${pluriel(refus.length, 'fichier est resté', 'fichiers sont restés')} en place :`) : null,
+    refus.length > 0 ? el('ul', {}, refus.map((r) => el('li', {}, el('b', {}, r.nom), ` : ${echecLisible(r.raison)}`))) : null);
+}
+
+// Un fichier promis à la Corbeille n'est plus à ranger.
+const aRanger = () => etat.apercu.deplacements.filter((d) => !etat.aJeter.has(d.source));
+const estCoche = (d) => !etat.decoches.has(d.source);
+
+function carteSuppressions() {
+  const { suppressions } = etat.apercu;
+  if (suppressions.length === 0) return null;
+  return el('section', { className: 'carte' },
+    el('h2', {}, 'À supprimer ?'),
+    el('p', { className: 'discret' }, "Rien n'est coché d'avance. Ce que tu coches ira à la Corbeille de Windows, où tu peux le récupérer."),
+    el('ul', {}, suppressions.map((s) => el('li', { className: 'ligne' },
+      el('label', { className: 'source ton-installateurs' },
+        el('input', {
+          id: `jeter-${s.source}`,
+          type: 'checkbox',
+          className: 'coche',
+          checked: etat.aJeter.has(s.source),
+          disabled: etat.occupe,
+          onchange: (e) => {
+            if (e.target.checked) etat.aJeter.add(s.source);
+            else etat.aJeter.delete(s.source);
+            afficher();
+          },
+        }),
+        tuile('corbeille'),
+        el('span', { className: 'nom' }, el('b', {}, s.nom), el('small', {}, nomDossier(s.dossier)))),
+      el('span', { className: 'vers discret' }, pourquoiSupprimer(s)),
+      el('span', { className: 'taille' }, tailleLisible(s.taille))))));
+}
+
 const interrupteur = (proprietes) => el('input', {
   type: 'checkbox', role: 'switch', className: 'interrupteur', disabled: etat.occupe, ...proprietes,
 });
@@ -104,7 +178,7 @@ const interrupteur = (proprietes) => el('input', {
 // ---------- Accueil ----------
 
 function carteDossier(dossier) {
-  const nombre = etat.apercu.deplacements.filter((d) => d.dossier === dossier.chemin).length;
+  const nombre = aRanger().filter((d) => d.dossier === dossier.chemin).length;
   let info = 'Pas surveillé';
   if (dossier.erreur) info = 'Introuvable ou interdit';
   else if (dossier.actif) info = pluriel(nombre, 'fichier à ranger', 'fichiers à ranger');
@@ -155,7 +229,7 @@ function carteProposee({ nom, liste }) {
 
 // Mode automatique : chaque dossier proposé est une carte à accepter ou à refuser.
 function carteAAccepter({ nom, liste }) {
-  const gardes = liste.filter((d) => !etat.decoches.has(d.source)).length;
+  const gardes = liste.filter(estCoche).length;
   return el('li', {},
     el('label', { className: 'proposition acceptable' },
       pile(liste),
@@ -191,7 +265,8 @@ function choixDuMode() {
 }
 
 function accueilAutomatique() {
-  const { dossiers, deplacements } = etat.apercu;
+  const { dossiers } = etat.apercu;
+  const deplacements = aRanger();
   const actifs = dossiers.filter((d) => d.actif);
   const choisis = nombreCoches();
   let sousTitre = `${pluriel(choisis, 'fichier choisi', 'fichiers choisis')} dans ${enListe(actifs.map((d) => d.nom))}. Rien ne bouge avant ton accord.`;
@@ -201,18 +276,20 @@ function accueilAutomatique() {
     choixDuMode(),
     entete(deplacements.length > 0 ? 'Tout est prêt, tu choisis' : 'Rien à ranger', sousTitre,
       el('button', {
-        id: 'analyser', type: 'button', className: 'principal', disabled: etat.occupe || choisis === 0, onclick: lancerAnalyse,
+        id: 'analyser', type: 'button', className: 'principal', disabled: etat.occupe || (choisis === 0 && etat.aJeter.size === 0), onclick: lancerAnalyse,
       }, etat.occupe ? 'Analyse en cours' : 'Vérifier')),
     avertissements(),
     deplacements.length > 0 ? el('section', {},
       el('h2', {}, 'Voici ce que je te propose'),
       el('p', { className: 'discret' }, 'Décoche ce que tu ne veux pas, le reste est déjà prêt.'),
       el('ul', { className: 'propositions' }, parDestination(deplacements).map(carteAAccepter))) : null,
+    carteSuppressions(),
   ];
 }
 
 function accueilPersonnalise() {
-  const { dossiers, deplacements } = etat.apercu;
+  const { dossiers } = etat.apercu;
+  const deplacements = aRanger();
   const actifs = dossiers.filter((d) => d.actif);
   const proposes = parDestination(deplacements.filter((d) => d.regle.par !== 'type'));
   const reste = parDestination(deplacements.filter((d) => d.regle.par === 'type'));
@@ -244,6 +321,7 @@ function accueilPersonnalise() {
         return el('li', { className: `dossier ton-${type}` }, el('div', {}, tuile(type),
           el('span', { className: 'nom' }, el('b', {}, nom), el('small', {}, resume(liste)))));
       }))) : null,
+    carteSuppressions(),
   ];
 }
 
@@ -278,7 +356,8 @@ function ligneDeplacement(d) {
       el('input', {
         type: 'checkbox',
         className: 'coche',
-        checked: !etat.decoches.has(d.source),
+        checked: estCoche(d),
+        disabled: etat.occupe,
         onchange: (e) => {
           if (e.target.checked) etat.decoches.delete(d.source);
           else etat.decoches.add(d.source);
@@ -318,28 +397,39 @@ function restent(laisses) {
     autres.length > 0 ? el('p', { className: 'discret' }, `Tribio ne touche pas non plus à : ${autres.join(', ')}.`) : null);
 }
 
-const nombreCoches = () => etat.apercu.deplacements.filter((d) => !etat.decoches.has(d.source)).length;
+const nombreCoches = () => aRanger().filter(estCoche).length;
+
+function texteRanger(coches, jetes) {
+  if (etat.occupe) return 'Un instant';
+  if (jetes === 0) return coches > 0 ? `Ranger ${fichiers(coches)}` : 'Ranger';
+  return coches > 0 ? `Ranger ${coches}, jeter ${jetes}` : `Mettre ${fichiers(jetes)} à la Corbeille`;
+}
 
 // Change seulement les textes, sans refaire toute la liste.
 function mettreAJourCompte() {
   const coches = nombreCoches();
-  document.getElementById('compte').textContent = `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${etat.apercu.deplacements.length}`;
+  const bouton = document.getElementById('ranger');
+  bouton.textContent = texteRanger(coches, etat.aJeter.size);
+  bouton.disabled = etat.occupe || (coches === 0 && etat.aJeter.size === 0);
+  const compte = document.getElementById('compte');
+  if (!compte) return;
+  compte.textContent = `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${aRanger().length}`;
   document.getElementById('tout').textContent = coches > 0 ? 'Tout décocher' : 'Tout cocher';
 }
 
 function toutBasculer() {
-  if (nombreCoches() > 0) etat.apercu.deplacements.forEach((d) => etat.decoches.add(d.source));
+  if (nombreCoches() > 0) aRanger().forEach((d) => etat.decoches.add(d.source));
   else etat.decoches.clear();
   afficher();
 }
 
 function ecranApercu() {
-  const { mode, deplacements, familles, laisses } = etat.apercu;
+  const { mode, familles, laisses } = etat.apercu;
+  const deplacements = aRanger();
   return [
-    entete('Aperçu du rangement', "Rien n'a bougé. Décoche ce que tu veux laisser en place.",
-      el('div', { className: 'action' },
-        el('button', { type: 'button', className: 'principal', disabled: true, 'aria-describedby': 'bientot' }, 'Ranger'),
-        el('small', { id: 'bientot' }, 'Disponible à la prochaine étape'))),
+    carteBilan(),
+    entete('Aperçu du rangement', etat.bilan ? 'Voici ce qui reste dans tes dossiers.' : "Rien n'a bougé. Décoche ce que tu veux laisser en place.",
+      el('button', { id: 'ranger', type: 'button', className: 'principal', onclick: ranger })),
     avertissements(),
     mode === 'perso' && familles.length > 0 ? el('section', { className: 'carte' },
       el('h2', {}, 'Familles trouvées'),
@@ -351,7 +441,44 @@ function ecranApercu() {
         el('button', { id: 'tout', type: 'button', className: 'secondaire', onclick: toutBasculer })),
       el('ul', {}, deplacements.map(ligneDeplacement)))
       : el('p', { className: 'carte' }, 'Aucun fichier à ranger dans les dossiers choisis.'),
+    carteSuppressions(),
     restent(laisses),
+  ];
+}
+
+// ---------- Historique ----------
+
+function ligneHistorique(lot, element) {
+  const annulable = element.type === 'deplacement' && element.etat === 'fait';
+  let trajet = `${nomDuDossier(element.source)} → ${element.type === 'corbeille' ? 'Corbeille' : nomDuDossier(element.destination)}`;
+  if (element.etat === 'annule') trajet = `De retour dans ${nomDuDossier(element.retour)}`;
+  return el('li', { className: 'ligne' },
+    el('span', { className: 'source' },
+      tuile(element.type === 'corbeille' ? 'corbeille' : 'documents'),
+      el('span', { className: 'nom', title: element.destination ?? element.source },
+        el('b', {}, element.nom), el('small', {}, trajet))),
+    annulable ? el('button', {
+      type: 'button',
+      className: 'secondaire',
+      disabled: etat.occupe,
+      'aria-label': `Annuler le déplacement de ${element.nom}`,
+      onclick: () => annuler(lot.id, element.id),
+    }, 'Annuler') : el('span', { className: 'discret' }, element.type === 'corbeille' ? 'À récupérer dans la Corbeille' : 'Annulé'));
+}
+
+function ecranHistorique() {
+  return [
+    carteBilan(),
+    entete('Historique', 'Annuler remet le fichier là où il était.'),
+    avertissements(),
+    ...etat.historique.map((lot) => el('section', { className: 'carte' },
+      el('div', { className: 'entete' },
+        el('div', {}, el('h2', {}, dateLisible(lot.date))),
+        lot.elements.some((e) => e.type === 'deplacement' && e.etat === 'fait') ? el('button', {
+          id: `annuler-${lot.id}`, type: 'button', className: 'secondaire', disabled: etat.occupe, onclick: () => annuler(lot.id),
+        }, 'Tout annuler') : null),
+      el('ul', {}, lot.elements.map((element) => ligneHistorique(lot, element))))),
+    etat.historique.length === 0 ? el('p', { className: 'carte' }, "Tribio n'a encore rien déplacé.") : null,
   ];
 }
 
@@ -360,6 +487,7 @@ function ecranApercu() {
 const ECRANS = {
   accueil: { nom: 'Accueil', construire: ecranAccueil },
   apercu: { nom: 'Aperçu', construire: ecranApercu },
+  historique: { nom: 'Historique', construire: ecranHistorique },
 };
 
 function afficher() {
@@ -377,7 +505,7 @@ function afficher() {
   ecran.setAttribute('aria-busy', etat.occupe);
   if (etat.apercu) {
     ecran.replaceChildren(...ECRANS[etat.ecran].construire().filter(Boolean));
-    if (document.getElementById('compte')) mettreAJourCompte();
+    if (etat.ecran === 'apercu') mettreAJourCompte();
   } else {
     ecran.replaceChildren(
       etat.occupe ? el('h1', {}, 'Tribio regarde tes dossiers') : entete('Analyse impossible', 'Aucun fichier n’a bougé.',

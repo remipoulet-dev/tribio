@@ -16,6 +16,8 @@ export function el(balise, proprietes = {}, ...enfants) {
 const TRACES = {
   accueil: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   apercu: 'M4 6h10M4 12h10M4 18h6M15 17l2.5 2.5L22 14',
+  historique: 'M12 4a8 8 0 1 1-7.5 5.2M4 4v5.5h5.5M12 8v4.5l3 2',
+  corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
   auto: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 17v4M17 19h4',
   perso: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5',
   dossier: 'M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',

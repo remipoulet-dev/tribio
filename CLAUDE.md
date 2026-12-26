@@ -11,6 +11,7 @@ Tribio est une application Windows (Electron) qui range les fichiers selon des r
 ## Sécurité (obligatoire)
 
 - Ne jamais supprimer ni écraser un fichier. Si le nom existe déjà : "photo (1).jpg".
+- Seule exception, décidée le 26 décembre 2026 : un fichier que l'utilisateur coche lui-même dans « À supprimer ? » va à la Corbeille de Windows. Rien n'est coché d'avance, jamais d'effacement définitif, et si la Corbeille refuse, le fichier reste en place et c'est signalé.
 - Rien ne bouge avant que l'utilisateur ait validé l'aperçu.
 - Chaque déplacement est noté et peut être annulé.
 - Ne pas toucher aux raccourcis, dossiers, fichiers cachés ou système, ni aux téléchargements en cours.
@@ -24,6 +25,7 @@ Tribio est une application Windows (Electron) qui range les fichiers selon des r
 - Logique de tri séparée de l'interface et testée.
 - `contextIsolation` activé, `nodeIntegration` désactivé.
 - Demander à Windows l'emplacement des dossiers, aucun chemin en dur.
+- Déplacer un fichier seulement avec `src/principal/deplacer.js` : `fs.rename` de Node.js écrase la destination.
 - Tester sur un faux dossier, jamais sur les vrais fichiers de la personne.
 
 ## GitHub

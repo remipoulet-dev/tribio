@@ -1,6 +1,7 @@
 // Retient le mode et les dossiers choisis, dans un petit fichier du profil de l'utilisateur.
 const fs = require('node:fs');
 const path = require('node:path');
+const { ecrireJson } = require('./ecrire-json');
 
 // Un fichier absent, abîmé ou modifié à la main ne doit jamais bloquer Tribio :
 // tout ce qui n'est pas reconnu reprend sa valeur de départ.
@@ -27,11 +28,4 @@ function lireReglages(fichier) {
   }
 }
 
-// On écrit à côté puis on remplace : une coupure de courant n'abîme pas le fichier.
-function ecrireReglages(fichier, reglages) {
-  fs.mkdirSync(path.dirname(fichier), { recursive: true });
-  fs.writeFileSync(`${fichier}.nouveau`, JSON.stringify(reglages, null, 2));
-  fs.renameSync(`${fichier}.nouveau`, fichier);
-}
-
-module.exports = { lireReglages, ecrireReglages };
+module.exports = { lireReglages, ecrireReglages: ecrireJson };

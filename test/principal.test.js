@@ -59,11 +59,11 @@ test('Windows signale les fichiers cachés et système', { skip: !sousWindows },
 });
 
 test('la réponse de Windows est bien comprise', () => {
-  const lus = interpreter('0|34|caché.jpg\n1|36|a|b.jpg\n1|128|normal.jpg\nligne bizarre\n', ['A', 'B']);
-  assert.deepEqual(lus.get('A').get('caché.jpg'), { estCache: true, estSysteme: false });
-  assert.deepEqual(lus.get('B').get('a|b.jpg'), { estCache: false, estSysteme: true });
-  assert.deepEqual(lus.get('B').get('normal.jpg'), { estCache: false, estSysteme: false });
-  assert.equal(interpreter('', ['A']).get('A').size, 0);
+  const lus = interpreter(['0|34|caché.jpg', '1|36|a|b.jpg', '1|4194432|nuage.jpg', 'ligne bizarre'], ['A', 'B']);
+  assert.deepEqual(lus.get('A').get('caché.jpg'), { estCache: true, estSysteme: false, estEnLigne: false });
+  assert.deepEqual(lus.get('B').get('a|b.jpg'), { estCache: false, estSysteme: true, estEnLigne: false });
+  assert.deepEqual(lus.get('B').get('nuage.jpg'), { estCache: false, estSysteme: false, estEnLigne: true });
+  assert.equal(interpreter([], ['A']).get('A').size, 0);
 });
 
 test('l’aperçu tient compte des noms déjà présents et des familles modifiées', async (t) => {
