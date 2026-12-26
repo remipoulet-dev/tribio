@@ -1,5 +1,5 @@
 // Point de départ de Tribio : ouvre la fenêtre de l'application.
-const { app, BrowserWindow, Menu } = require('electron');
+const { app, BrowserWindow, Menu, nativeTheme } = require('electron');
 const path = require('node:path');
 const { brancherActions, estOccupe } = require('./principal/actions');
 
@@ -17,7 +17,8 @@ function ouvrirFenetre() {
     minWidth: 720,
     minHeight: 520,
     title: 'Tribio',
-    backgroundColor: '#202020',
+    icon: path.join(__dirname, 'icone.ico'),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#202020' : '#f3f3f3',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

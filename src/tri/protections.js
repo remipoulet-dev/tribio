@@ -1,4 +1,4 @@
-// Fichiers auxquels Tribio ne touche jamais, quelles que soient les règles choisies.
+// Fichiers auxquels Tribio ne touche pas, quelles que soient les règles choisies.
 const { extensionDe } = require('./noms');
 
 const RACCOURCIS = new Set(['lnk', 'url', 'website', 'appref-ms', 'pif']);
@@ -30,6 +30,7 @@ function raisonDeProteger(fichier, voisins) {
   // Firefox réserve le nom final avec un fichier vide pendant qu'il télécharge à côté.
   if (fichier.taille === 0 && voisins.some(estTelechargementEnCours)) return 'telechargement-en-cours';
 
+  if (fichier.estRefuse === true) return 'refuse'; // l'utilisateur a déjà dit non
   return null;
 }
 

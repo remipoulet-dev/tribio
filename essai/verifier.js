@@ -36,6 +36,13 @@ async function verifier(page) {
     fs.writeFileSync(path.join(captures, nom), (await page.capturePage()).toPNG());
   };
 
+  await attendre(`${pret} && document.getElementById('guide-suite')`);
+
+  // Le guide s'ouvre la première fois, et une seule.
+  await photographier('guide.png');
+  for (let etape = 0; etape < 3; etape += 1) await dansLaPage("document.getElementById('guide-suite').click()");
+  assert.ok((await texte()).includes("C'est toi qui décides"), await texte());
+  await dansLaPage("document.getElementById('guide-suite').click()");
   await attendre(`${pret} && document.getElementById('analyser')`);
 
   // Mode automatique : refuser un dossier retire ses fichiers, la reprendre les remet.
@@ -49,16 +56,16 @@ async function verifier(page) {
   const plage = "[...document.querySelectorAll('.volet li')].find((li) => li.textContent === 'plage.jpg').querySelector('input')";
   await dansLaPage(`${plage}.click()`);
   assert.ok((await texte()).includes(`${total - 1} fichiers choisis`), await texte());
-  assert.equal(await dansLaPage("document.getElementById('carte-Documents/Vacances').indeterminate"), true);
+  assert.equal(await dansLaPage("document.getElementById('carte-Documents > Vacances').indeterminate"), true);
   await dansLaPage(`${plage}.click()`);
 
-  const carteVacances = "document.getElementById('carte-Documents/Vacances')";
+  const carteVacances = "document.getElementById('carte-Documents > Vacances')";
   await dansLaPage(`${carteVacances}.click()`);
   assert.ok((await texte()).includes(`${total - 4} fichiers choisis`), await texte());
   await dansLaPage("document.getElementById('analyser').click()");
   await attendre(`${pret} && document.getElementById('compte')`);
   assert.ok((await texte()).includes(`${total - 4} fichiers cochés sur ${total}`), await texte());
-  assert.ok(!(await texte()).includes('Familles trouvées'));
+  assert.ok(!(await texte()).includes('Dossiers proposés'));
   await dansLaPage("document.getElementById('menu-accueil').click()");
   await dansLaPage(`${carteVacances}.click()`);
 
@@ -72,12 +79,13 @@ async function verifier(page) {
   await attendre(`${pret} && document.getElementById('compte')`);
   const apercu = await texte();
   for (const attendu of [
-    'Documents/Vacances', "Documents/Recherche d'emploi", 'Documents/Études', 'Documents/Factures',
+    'Documents > Vacances', "Documents > Recherche d'emploi", 'Documents > Études', 'Documents > Factures',
     'deviendra « photo (1).jpg »', 'Téléchargement en cours', 'Raccourci', 'Type inconnu', `${total} fichiers cochés sur ${total}`,
   ]) assert.ok(apercu.includes(attendu), `Absent de l'aperçu : ${attendu}\n${apercu}`);
   assert.ok(!apercu.includes('au-fond.jpg'), 'Un sous-dossier a été fouillé');
   if (process.platform === 'win32') assert.ok(!apercu.includes('cache.pdf'), 'Un fichier caché est proposé');
   assert.ok(!apercu.includes("n'a pas donné assez d'informations"), apercu);
+  await attendre("document.querySelectorAll('.fichier .miniature img').length > 2");
   await photographier('apercu.png');
 
   // Décocher un fichier.
@@ -91,11 +99,11 @@ async function verifier(page) {
     champ.dispatchEvent(new Event('change'));
   }`);
   await nommer('Été 2026');
-  await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Documents/Été 2026')`);
+  await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Documents > Été 2026')`);
   await nommer('..\\Ailleurs');
   await attendre(`${pret} && document.getElementById('ecran').textContent.includes("Windows n'accepte pas")`);
   await dansLaPage("document.getElementById('famille-Vacances').click()");
-  await attendre(`${pret} && !document.getElementById('ecran').textContent.includes('Documents/Vacances')`);
+  await attendre(`${pret} && !document.getElementById('ecran').textContent.includes('Documents > Vacances')`);
 
   // Règles : ajouter un mot, puis ne plus bouger la musique.
   const ecrire = (id, valeur, evenement) => dansLaPage(`{
@@ -104,13 +112,25 @@ async function verifier(page) {
     champ.dispatchEvent(new Event('${evenement}'));
   }`);
   await dansLaPage("document.getElementById('menu-regles').click()");
+  await ecrire('mot', 'chorale', 'input');
+  await attendre("document.getElementById('trouves').textContent.startsWith('3 fichiers trouvés : ')");
   await photographier('regles.png');
+  await ecrire('mot', '', 'input');
   await dansLaPage("document.getElementById('ajouter-mot').click()");
   await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Écris un mot à chercher')`);
   await ecrire('mot', 'notes', 'input');
   await ecrire('mot-sous', 'Carnet', 'change');
   await dansLaPage("document.getElementById('ajouter-mot').click()");
-  await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Vers Documents/Carnet')`);
+  await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Documents > Carnet')`);
+  // Une règle prête s'active d'un clic, puis quitte la liste.
+  await dansLaPage("document.getElementById('prete-Captures d\\'écran').click()");
+  await attendre(`${pret} && !document.getElementById("prete-Captures d'écran")`);
+  // Une règle préparée depuis un fichier de l'aperçu : rien n'est créé avant le clic.
+  await dansLaPage("document.getElementById('menu-apercu').click()");
+  await dansLaPage("[...document.querySelectorAll('.faire-regle')].find((b) => b.ariaLabel.endsWith('chorale-photo.jpg')).click()");
+  assert.deepEqual(await dansLaPage("['mot', 'mot-base', 'mot-sous'].map((id) => document.getElementById(id).value)"), ['chorale', 'documents', 'Chorale']);
+  assert.ok(!(await texte()).includes('« chorale »'));
+  await ecrire('mot', '', 'input');
   await ecrire('type-Musique-base', '', 'change');
   await attendre(`${pret} && document.getElementById('type-Musique-base').value === ''`);
 
@@ -118,7 +138,14 @@ async function verifier(page) {
   await dansLaPage("document.getElementById('menu-options').click()");
   await dansLaPage("document.getElementById('couleur-bleu').click()");
   await attendre(`${pret} && document.body.dataset.couleur === 'bleu'`);
-  await photographier('options-bleu.png');
+  await dansLaPage("document.getElementById('theme-clair').click()");
+  await attendre(`${pret} && matchMedia('(prefers-color-scheme: light)').matches`);
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  await photographier('accueil-clair.png');
+  await dansLaPage("document.getElementById('menu-options').click()");
+  await photographier('options-clair.png');
+  await dansLaPage("document.getElementById('theme-sombre').click()");
+  await attendre(`${pret} && matchMedia('(prefers-color-scheme: dark)').matches`);
   await dansLaPage("document.getElementById('couleur-vert').click()");
   await attendre(`${pret} && document.body.dataset.couleur === 'vert'`);
   await ecrire('exception', '.zip', 'input');
@@ -127,7 +154,7 @@ async function verifier(page) {
   await photographier('options.png');
   await dansLaPage("document.getElementById('menu-apercu').click()");
   const avecRegles = await texte();
-  assert.ok(avecRegles.includes('Documents/Carnet'), avecRegles);
+  assert.ok(avecRegles.includes('Documents > Carnet'), avecRegles);
   assert.ok(avecRegles.includes('Ta règle : ne pas bouger') && avecRegles.includes('Dans tes exceptions'), avecRegles);
 
   // Ne plus surveiller le Bureau, et le retenir.
@@ -137,6 +164,7 @@ async function verifier(page) {
   const reglages = JSON.parse(fs.readFileSync(path.join(racine, 'Réglages de Tribio', 'reglages.json'), 'utf8'));
   assert.equal(reglages.dossiers.bureau, false);
   assert.equal(reglages.mode, 'perso');
+  assert.equal(reglages.guide, 'vu');
 
   assert.deepEqual(contenu(), avant, 'Des fichiers ont bougé avant la validation');
 
@@ -158,8 +186,15 @@ async function verifier(page) {
   const jetes = process.platform === 'win32' ? 1 : 0;
   const bilan = await dansLaPage("document.getElementById('bilan').textContent");
   assert.ok(bilan.includes(`${total - 3 - jetes} fichiers rangés`), bilan);
-  assert.ok(!bilan.includes('en place'), bilan);
+  assert.ok(!/restés? en place/.test(bilan), bilan);
+  assert.ok(bilan.includes('Factures2 fichiers') && bilan.includes('1 fichier laissé en place'), bilan);
+  assert.equal(bilan.includes('seront libérés quand tu videras la Corbeille'), jetes === 1, bilan);
   await photographier('bilan.png');
+  // Le fichier décoché n'est plus proposé, même après une nouvelle analyse.
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  assert.ok((await texte()).includes('Rien à ranger'), await texte());
+  await dansLaPage("document.getElementById('menu-apercu').click()");
+  assert.ok((await texte()).includes('Tu as choisi de le laisser'), await texte());
 
   const apres = contenu();
   assert.equal(Object.keys(apres).length, Object.keys(avant).length - jetes);
@@ -170,6 +205,12 @@ async function verifier(page) {
   if (jetes) assert.ok(!('Téléchargements/photo - Copie.jpg' in apres));
 
   // Tout annuler depuis l'historique.
+  await dansLaPage("document.getElementById('menu-options').click()");
+  assert.ok((await texte()).includes('ne propose plus : 1 fichier et le dossier Vacances'), await texte());
+  await dansLaPage("document.getElementById('tout-reproposer').click()");
+  await attendre(`${pret} && !document.getElementById('tout-reproposer')`);
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  assert.ok((await texte()).includes('1 fichier à ranger'), await texte());
   await dansLaPage("document.getElementById('menu-historique').click()");
   await photographier('historique.png');
   await dansLaPage("document.querySelector('[id^=\"annuler-\"]').click()");

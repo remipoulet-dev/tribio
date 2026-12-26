@@ -76,6 +76,7 @@ test('le mot dans le nom passe avant le type', () => {
 
 test('un mot n’est pas trouvé au milieu d’un autre mot ni dans l’extension', () => {
   assert.equal(destination('manufacture.pdf'), 'D:\\Faux\\Documents\\manufacture.pdf');
+  assert.equal(destination('facturette.pdf'), 'D:\\Faux\\Documents\\facturette.pdf');
   const regles = creerReglesParDefaut();
   regles.mots = [{ mot: 'pdf', destination: { base: 'images' } }];
   assert.equal(destination('cv.pdf', { regles }), 'D:\\Faux\\Documents\\cv.pdf');

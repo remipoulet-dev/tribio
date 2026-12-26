@@ -65,8 +65,9 @@ test('les mots vagues, les dates et les numéros ne font pas une famille', () =>
   assert.deepEqual(proposer(['mars a.pdf', 'mars b.pdf', 'mars c.pdf']), []);
 });
 
-test('un mot qui attraperait d’autres fichiers par erreur est écarté', () => {
-  assert.deepEqual(proposer(['port a.jpg', 'port b.jpg', 'port c.jpg', 'portugal.jpg']), []);
+test('un mot qui ressemble n’entre pas dans la famille', () => {
+  const [port] = proposer(['port a.jpg', 'port b.jpg', 'port c.jpg', 'portugal.jpg']);
+  assert.deepEqual(port.fichiers.map((f) => f.nom), ['port a.jpg', 'port b.jpg', 'port c.jpg']);
 });
 
 test('protections, exceptions et règles existantes sont respectées', () => {
@@ -99,8 +100,9 @@ test('des mots différents sur un même sujet forment une famille, dès deux fic
   assert.deepEqual(proposer(['plage.jpg', 'chat.jpg']), []);
 });
 
-test('un mot ambigu ne sert pas à reconnaître un sujet', () => {
-  assert.deepEqual(proposer(['cours.pdf', 'exposé.pdf', 'coursier.pdf']), []);
+test('un mot qui ressemble ne fait pas entrer dans un sujet', () => {
+  const [etudes] = proposer(['cours.pdf', 'exposé.pdf', 'courses.pdf']);
+  assert.deepEqual(etudes.fichiers.map((f) => f.nom), ['cours.pdf', 'exposé.pdf']);
 });
 
 test('un sujet accepté range exactement les fichiers annoncés, même avec deux sujets possibles', () => {

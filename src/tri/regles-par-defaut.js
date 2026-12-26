@@ -1,4 +1,4 @@
-// Règles de tri au premier lancement. L'utilisateur pourra tout modifier (étape 5).
+// Règles de tri au premier lancement. L'utilisateur peut tout modifier dans l'écran Règles.
 //
 // Une destination ne contient jamais de chemin en dur : « base » désigne un dossier
 // dont l'emplacement sera demandé à Windows, « sousDossier » est facultatif.
