@@ -35,12 +35,16 @@ function enMots(texte) {
   return decouper(texte).map(simplifier).join(' ');
 }
 
-// Le mot doit être au début d'un mot du nom : « facture » est trouvé dans
-// « Factures_2026.pdf », mais pas dans « manufacture.pdf ».
+// « texte » et « mot » sont déjà simplifiés (voir enMots). Le mot doit être entier, au pluriel ou non.
+function contientMotEntier(texte, mot) {
+  return ['', 's', 'x'].some((fin) => ` ${texte} `.includes(` ${mot}${fin} `));
+}
+
+// « cours » est trouvé dans « Cours_maths.pdf », mais pas dans « courses.txt » ni « parcours.pdf ».
 function contientMot(nom, mot) {
   const cherche = enMots(mot);
   if (cherche === '') return false;
-  return ` ${enMots(chemin.parse(nom).name)}`.includes(` ${cherche}`);
+  return contientMotEntier(enMots(chemin.parse(nom).name), cherche);
 }
 
 // Renvoie un nom libre : « photo.jpg », sinon « photo (1).jpg », « photo (2).jpg »...
@@ -54,5 +58,5 @@ function nomLibre(nom, nomsPris) {
 }
 
 module.exports = {
-  extensionDe, memeNom, memeDossier, decouper, simplifier, enMots, contientMot, nomLibre,
+  extensionDe, memeNom, memeDossier, decouper, simplifier, enMots, contientMotEntier, contientMot, nomLibre,
 };

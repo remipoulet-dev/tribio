@@ -1,6 +1,6 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 5 faite, en attente d'accord.
+**Où on en est :** étape 6 faite, en attente d'accord.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -8,8 +8,8 @@
 | 2 | Moteur de tri avec tests, sans rien déplacer | Faite |
 | 3 | Choix des dossiers et aperçu | Faite |
 | 4 | Rangement réel, historique et annulation | Faite |
-| 5 | Écrans Règles et Options | Faite, en attente d'accord |
-| 6 | Guide, thèmes et icône | À faire |
+| 5 | Écrans Règles et Options | Faite |
+| 6 | Guide, thèmes et icône | Faite, en attente d'accord |
 | 7 | Installateur, essayé sur un autre PC | À faire |
 
 ## Étape 1 (26 décembre 2026)
@@ -41,7 +41,7 @@
 
 **Choix faits, modifiables**
 
-- Un mot est cherché au début des mots du nom, sans tenir compte des majuscules ni des accents : « facture » trouve « Factures_2026.pdf », mais pas « manufacture.pdf ».
+- Un mot est cherché entier, au singulier ou au pluriel, sans tenir compte des majuscules ni des accents : « facture » trouve « Factures_2026.pdf », et « cours » ne trouve pas « courses.txt » (précisé à l'étape 6).
 - Une règle par mot s'applique à tous les types, même inconnus.
 - Si plusieurs mots conviennent, le premier de la liste gagne.
 - Si Tribio n'est pas sûr qu'un fichier est normal (caché, système...), il le laisse en place.
@@ -97,4 +97,26 @@
 
 **À prévoir**
 
-- Étape 6 : thème clair, guide et icône, d'après la maquette.
+- L'étape 6, ci-dessous.
+
+## Étape 6 (26 décembre 2026)
+
+**Fait**
+
+- Guide de départ en quatre pages, au premier lancement. Il se revoit depuis Options.
+- Thème clair ou sombre, au choix dans Options.
+- Icône de la fenêtre, dans `src/icone.ico`.
+- Règles plus simples : des règles prêtes à activer d'un clic (captures d'écran, cours, CV, vacances, banque), une phrase à compléter qui montre les fichiers trouvés, et « En faire une règle » à côté d'un fichier de l'aperçu.
+- Miniatures des photos, faites par Windows sur le PC. Une photo gardée seulement en ligne (OneDrive) montre une icône, pour ne pas la télécharger.
+- Tribio retient les refus : ce qui est décoché au moment de cliquer sur Ranger n'est plus proposé.
+- Bilan après chaque rangement : fichiers par dossier, et place que libérera la Corbeille.
+
+**À savoir**
+
+- Un fichier refusé est proposé à nouveau s'il change, ou avec « Proposer à nouveau » (aperçu et Options).
+- Décocher sans cliquer sur Ranger n'est pas un refus.
+- Déplacer des fichiers ne libère pas de place : le bilan ne parle que de la Corbeille, une fois vidée.
+
+**À prévoir**
+
+- Étape 7 : l'installateur, essayé sur un autre PC.

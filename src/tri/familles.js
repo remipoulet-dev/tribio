@@ -2,7 +2,7 @@
 // d'abord les sujets connus (themes.js), puis les mots que plusieurs fichiers partagent.
 // Ce ne sont que des propositions : une famille acceptée devient des règles par mot.
 const { win32: chemin } = require('node:path');
-const { memeDossier, decouper, simplifier } = require('./noms');
+const { memeDossier, decouper, simplifier, contientMotEntier } = require('./noms');
 const { raisonDeProteger } = require('./protections');
 const { dossierDeDestination } = require('./destinations');
 const { choisirRegle } = require('./moteur');
@@ -77,12 +77,6 @@ function choisirBase(candidats) {
   return bases.size === 1 ? [...bases][0] : 'documents';
 }
 
-// La règle « port » attraperait aussi « portugal » : un tel mot est ambigu.
-// « trouves » : les fichiers où le mot est vraiment présent.
-function estAmbigu(cle, trouves, candidats) {
-  return candidats.some((c) => !trouves.has(c) && c.texte.includes(` ${cle}`));
-}
-
 function proposerParTheme(candidats) {
   const familles = [];
   const dejaPris = new Set();
@@ -90,11 +84,7 @@ function proposerParTheme(candidats) {
     const membres = new Set();
     const mots = [];
     for (const mot of theme.mots) {
-      const trouves = new Set(candidats.filter((c) => (
-        [' ', 's ', 'x '].some((fin) => `${c.texte} `.includes(` ${mot}${fin}`))
-      )));
-      if (estAmbigu(mot, trouves, candidats)) continue;
-      const libres = [...trouves].filter((c) => !dejaPris.has(c));
+      const libres = candidats.filter((c) => !dejaPris.has(c) && contientMotEntier(c.texte, mot));
       if (libres.length === 0) continue;
       mots.push(mot);
       libres.forEach((c) => membres.add(c));
@@ -109,7 +99,7 @@ function proposerParTheme(candidats) {
 function proposerParMotCommun(candidats, dejaPris) {
   const assezGrande = (e) => e.fichiers.size >= FICHIERS_MINIMUM;
   let expressions = [...releverExpressions(candidats).values()]
-    .filter((e) => assezGrande(e) && !estAmbigu(e.cle, e.fichiers, candidats));
+    .filter((e) => assezGrande(e));
   const retirer = (membres) => {
     for (const expression of expressions) membres.forEach((c) => expression.fichiers.delete(c));
     expressions = expressions.filter(assezGrande);
@@ -148,7 +138,7 @@ function proposerFamilles({ fichiers, regles, dossiers }) {
     const mots = decouper(chemin.parse(fichier.nom).name);
     const simples = mots.map(simplifier);
     candidats.push({
-      fichier, mots, simples, texte: ` ${simples.join(' ')}`, base: choix.destination?.base ?? null,
+      fichier, mots, simples, texte: simples.join(' '), base: choix.destination?.base ?? null,
     });
   }
 
@@ -167,4 +157,4 @@ function proposerFamilles({ fichiers, regles, dossiers }) {
   });
 }
 
-module.exports = { proposerFamilles };
+module.exports = { proposerFamilles, aDuSens, estNombre };

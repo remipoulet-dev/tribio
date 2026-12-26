@@ -1,7 +1,7 @@
 // Affiche les écrans et réagit aux clics. Les décisions de tri sont prises ailleurs (src/tri).
 import { aUnDessin, dossierDessine, el, icone } from './elements.js';
 import {
-  BASES, dateLisible, echecLisible, enListe, fichiers, nomDestination, nomDuDossier, pluriel, pourquoi,
+  BASES, dateLisible, echecLisible, enListe, EXEMPLES, fichiers, nomDestination, nomDuDossier, pluriel, pourquoi,
   pourquoiSupprimer, raisonLisible, REFUS, tailleLisible,
 } from './textes.js';
 
@@ -27,6 +27,9 @@ const etat = {
   bilan: null, // résultat du dernier rangement ou de la dernière annulation
   historique: [],
   brouillon: { mot: '', base: 'documents', sousDossier: '', exception: '' }, // ce qui est en train d'être écrit
+  trouves: [], // fichiers concernés par la règle en train d'être écrite
+  typesOuverts: false,
+  etape: 0, // du guide de départ
 };
 
 const ecran = document.getElementById('ecran');
@@ -65,9 +68,19 @@ const ranger = () => demander(async () => {
     titre: faits.length > 0 ? enListe(faits) : "Aucun fichier n'a bougé",
     refus: resultat.refus,
     lot: resultat.ranges > 0 ? resultat.lot : null,
+    laisses: resultat.laisses,
   };
+  Object.values(etat.choix).forEach((choix) => { delete choix.active; }); // les refus sont retenus, voir refus.js
+  etat.decoches.clear();
   await analyser();
+  etat.bilan.faits = etat.historique.find((lot) => lot.id === resultat.lot)?.elements.filter((e) => e.etat === 'fait') ?? [];
 }).then(() => window.scrollTo(0, 0));
+
+const reproposer = (source) => demander(async () => {
+  await window.tribio.reproposer(source);
+  if (etat.bilan) etat.bilan.laisses = 0;
+  await analyser();
+});
 
 const annuler = (idLot, idElement) => demander(async () => {
   const { remis, refus } = await window.tribio.annuler(idLot, idElement);
@@ -100,15 +113,38 @@ const changerDossier = (action) => demander(async () => {
   if (refus) etat.message = REFUS[refus];
 });
 
-const changerMode = (mode) => demander(async () => {
-  await window.tribio.changerMode(mode);
-  etat.apercu.mode = mode;
+const changerPreference = (nom, valeur) => demander(async () => {
+  await window.tribio.changerPreference(nom, valeur);
+  etat.apercu[nom] = valeur;
 });
 
-const changerCouleur = (couleur) => demander(async () => {
-  await window.tribio.changerCouleur(couleur);
-  etat.apercu.couleur = couleur;
-});
+// « facture, reçu » : plusieurs mots pour le même dossier.
+const motsDuBrouillon = () => {
+  const mots = etat.brouillon.mot.split(',').map((mot) => mot.trim()).filter(Boolean);
+  return mots.length > 0 ? mots : [''];
+};
+
+// Pendant que la règle s'écrit, montre les fichiers qu'elle concerne, sans refaire la page.
+async function essayerBrouillon() {
+  const { mot } = etat.brouillon;
+  const trouves = await window.tribio.essayerMots(motsDuBrouillon());
+  if (etat.brouillon.mot !== mot) return; // une lettre a été tapée entre-temps
+  etat.trouves = trouves;
+  document.getElementById('trouves')?.replaceChildren(texteTrouves());
+}
+
+const ajouterMots = (mots, destination, siAccepte) => changerRegles({
+  mots: [...etat.apercu.regles.mots, ...mots.map((mot) => ({ mot, destination }))],
+}, siAccepte);
+
+// Depuis l'aperçu : prépare une règle d'après un fichier. Elle n'est créée qu'après un clic.
+function preparerRegle(deplacement) {
+  const { base, sousDossier = '' } = deplacement.cible;
+  Object.assign(etat.brouillon, { mot: deplacement.motPropose, base, sousDossier });
+  allerA('regles');
+  essayerBrouillon();
+  document.getElementById('mot').focus();
+}
 
 // Envoie les règles modifiées. En cas de refus, rien ne change et le brouillon est gardé.
 const changerRegles = (changement, siAccepte = () => {}) => demander(async () => {
@@ -154,6 +190,37 @@ function iconeFichier(nom) {
   return iconeType(etat.apercu.regles.types.find((t) => t.extensions.includes(extension))?.nom);
 }
 
+// Les photos déjà chargées, puis celles qui arrivent à l'écran : une seule demande par photo.
+const miniatures = new Map();
+const surveillant = new IntersectionObserver((entrees) => {
+  for (const { isIntersecting, target } of entrees) {
+    if (!isIntersecting) continue;
+    surveillant.unobserve(target);
+    chargerMiniature(target);
+  }
+}, { rootMargin: '200px' });
+
+const image = (adresse) => el('img', { src: adresse, alt: '', draggable: false });
+
+async function chargerMiniature(cadre) {
+  const { cle, source } = cadre.dataset;
+  if (!miniatures.has(cle)) miniatures.set(cle, window.tribio.miniature(source).catch(() => null));
+  const adresse = await miniatures.get(cle);
+  miniatures.set(cle, adresse);
+  if (adresse) cadre.replaceChildren(image(adresse));
+}
+
+// Une photo se reconnaît à son image, les autres fichiers à leur icône.
+function visuelFichier(f) {
+  if (f.type !== 'Images') return iconeFichier(f.nom);
+  const cle = `${f.source}|${f.modifieLe}`;
+  const adresse = miniatures.get(cle);
+  const cadre = el('span', { className: 'miniature', 'aria-hidden': 'true' }, typeof adresse === 'string' ? image(adresse) : iconeFichier(f.nom));
+  Object.assign(cadre.dataset, { cle, source: f.source });
+  if (adresse === undefined || adresse instanceof Promise) surveillant.observe(cadre);
+  return cadre;
+}
+
 // Le dossier d'un groupe : un dessin pour les sujets connus, une couleur pour les types.
 const DESSINS_BASES = { telechargements: 'installateurs' };
 const dossierDuGroupe = ({ par, famille, liste }, taille) => {
@@ -185,11 +252,20 @@ function avertissements() {
 
 function carteBilan() {
   if (!etat.bilan) return null;
-  const { titre, refus, lot } = etat.bilan;
+  const { titre, refus, lot, faits = [], laisses = 0 } = etat.bilan;
+  const ranges = Map.groupBy(faits.filter((e) => e.type === 'deplacement'), (e) => nomDuDossier(e.destination));
+  const jetes = faits.filter((e) => e.type === 'corbeille');
   return el('section', { id: 'bilan', className: 'carte alerte', role: 'status' },
     el('div', { className: 'entete' },
       el('div', {}, el('h2', {}, titre)),
-      lot ? boutonSimple('Annuler', () => annuler(lot)) : null),
+      lot ? boutonSimple('Tout annuler', () => annuler(lot)) : null),
+    ranges.size > 0 ? el('ul', { className: 'ranges' }, [...ranges].map(([dossier, liste]) => el('li', {},
+      dossierDessine({ dessin: aUnDessin(dossier) ? dossier : null }), el('span', {}, dossier), el('small', {}, fichiers(liste.length))))) : null,
+    // Déplacer ne libère rien, et la Corbeille seulement une fois vidée : on ne promet pas plus.
+    jetes.length > 0 ? el('p', {}, `${poids(jetes)} seront libérés quand tu videras la Corbeille de Windows.`) : null,
+    laisses > 0 ? el('div', { className: 'sous' },
+      el('span', {}, `${pluriel(laisses, 'fichier laissé', 'fichiers laissés')} en place : Tribio retient ton choix et ne ${laisses > 1 ? 'les' : 'le'} proposera plus.`),
+      boutonSimple('Tout proposer à nouveau', () => reproposer(), { id: 'reproposer' })) : null,
     refus.length > 0 ? el('p', {}, `${pluriel(refus.length, 'fichier est resté', 'fichiers sont restés')} en place :`) : null,
     refus.length > 0 ? el('ul', {}, refus.map((r) => el('li', {}, el('b', {}, r.nom), ` : ${echecLisible(r.raison)}`))) : null);
 }
@@ -247,7 +323,7 @@ function choixDuMode() {
     type: 'button',
     disabled: etat.occupe,
     'aria-pressed': String(etat.apercu.mode === mode),
-    onclick: () => changerMode(mode),
+    onclick: () => changerPreference('mode', mode),
   }, nom);
   return el('div', { className: 'modes', role: 'group', 'aria-label': 'Mode de rangement' },
     bouton('auto', 'Automatique'), bouton('perso', 'Personnalisé'));
@@ -306,7 +382,7 @@ const lignesAJeter = () => groupeDeLignes('À supprimer ?', "Rien n'est coché d
   etat.apercu.suppressions.map((s) => el('label', { className: 'rangee' },
     cocheJeter(s),
     el('span', { className: 'colonnes a-jeter', title: s.nom },
-      el('span', { className: 'libelle' }, iconeFichier(s.nom), el('span', {}, s.nom)),
+      el('span', { className: 'libelle' }, visuelFichier(s), el('span', {}, s.nom)),
       el('span', { className: 'facultatif' }, pourquoiSupprimer(s)),
       el('span', { className: 'nombre' }, tailleLisible(s.taille))))));
 
@@ -338,7 +414,7 @@ function volet(groupe) {
         checked: estCoche(d),
         onchange: (e) => { cocher([d], e.target.checked); afficher(); },
       }),
-      iconeFichier(d.nom),
+      visuelFichier(d),
       el('span', {}, d.nom))))));
 }
 
@@ -428,10 +504,10 @@ const ligneFamille = (famille) => el('li', { className: 'ligne' },
   }));
 
 // Une ligne de tableau : coche, icône, nom, dossier de départ, explication, taille.
-const ligneFichier = (balise, premiere, symbole, f, explication, infobulle) => el(balise, { className: 'fichier', title: infobulle },
+const ligneFichier = (balise, premiere, symbole, f, explication, infobulle, action = null) => el(balise, { className: 'fichier', title: infobulle },
   premiere, symbole, el('b', {}, f.nom),
   el('span', { className: 'facultatif' }, nomDossier(f.dossier)),
-  el('span', {}, explication),
+  el('span', { className: 'explication' }, el('span', {}, explication), action),
   el('span', { className: 'nombre' }, f.taille === undefined ? '' : tailleLisible(f.taille)));
 
 const DISCRETS = new Set(['dossier', 'cache-ou-systeme', 'deja-range']);
@@ -450,7 +526,8 @@ function restent(laisses) {
   ].filter(Boolean);
   return el('section', {},
     el('h2', {}, 'Restent en place'),
-    visibles.map((f) => ligneFichier('div', el('span'), el('span', { className: 'icone' }, icone('cadenas', 16)), f, raisonLisible(f.raison))),
+    visibles.map((f) => ligneFichier('div', el('span'), el('span', { className: 'icone' }, icone('cadenas', 16)), f, raisonLisible(f.raison), undefined,
+      f.raison === 'refuse' ? el('button', { type: 'button', className: 'lien', disabled: etat.occupe, 'aria-label': `Proposer à nouveau ${f.nom}`, onclick: () => reproposer(f.source) }, 'Proposer à nouveau') : null)),
     autres.length > 0 ? el('p', { className: 'discret note' }, `Tribio ne touche pas non plus à : ${autres.join(', ')}.`) : null);
 }
 
@@ -459,6 +536,14 @@ function texteRanger(coches, jetes) {
   if (jetes === 0) return coches > 0 ? `Ranger ${fichiers(coches)}` : 'Ranger';
   return coches > 0 ? `Ranger ${coches}, jeter ${jetes}` : `Mettre ${fichiers(jetes)} à la Corbeille`;
 }
+
+const boutonRegle = (d) => (etat.apercu.mode === 'perso' && d.regle.par !== 'mot' ? el('button', {
+  type: 'button',
+  className: 'lien faire-regle',
+  disabled: etat.occupe,
+  'aria-label': `Faire une règle à partir de ${d.nom}`,
+  onclick: () => preparerRegle(d),
+}, 'En faire une règle') : null);
 
 function groupeApercu(groupe) {
   return el('div', {},
@@ -469,7 +554,7 @@ function groupeApercu(groupe) {
       id: `fichier-${d.source}`,
       checked: estCoche(d),
       onchange: (e) => { cocher([d], e.target.checked); afficher(); },
-    }), iconeFichier(d.nom), d, pourquoi(d), d.destination)));
+    }), visuelFichier(d), d, pourquoi(d), d.destination, boutonRegle(d))));
 }
 
 function ecranApercu() {
@@ -489,12 +574,13 @@ function ecranApercu() {
         }, texteRanger(coches, etat.aJeter.size)))),
     avertissements(),
     mode === 'perso' && familles.length > 0 ? el('section', { className: 'carte' },
-      el('h2', {}, 'Familles trouvées'),
-      el('p', { className: 'discret' }, 'Change le nom du dossier si tu veux, ou coupe une famille : ses fichiers suivront tes autres règles.'),
+      el('h2', {}, 'Dossiers proposés'),
+      el('p', { className: 'discret' }, 'Ces fichiers vont ensemble. Change le nom du dossier si tu veux, ou coupe-le : ses fichiers iront avec les autres.'),
       el('ul', {}, familles.map(ligneFamille))) : null,
     deplacements.length > 0 ? el('section', {},
       el('div', { className: 'entete' },
         el('div', {}, el('h2', {}, 'À déplacer'),
+          mode === 'perso' ? el('small', {}, 'Passe la souris sur un fichier pour en faire une règle.') : null,
           el('small', { id: 'compte', role: 'status' }, `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${deplacements.length}`)),
         boutonSimple(coches > 0 ? 'Tout décocher' : 'Tout cocher', () => { cocher(deplacements, coches === 0); afficher(); }, { id: 'tout' })),
       parDestination(deplacements).map(groupeApercu))
@@ -502,7 +588,7 @@ function ecranApercu() {
     suppressions.length > 0 ? el('section', {},
       el('h2', {}, 'À supprimer ?'),
       el('small', { className: 'note' }, "Rien n'est coché d'avance. Ce que tu coches ira à la Corbeille de Windows, où tu peux le récupérer."),
-      suppressions.map((s) => ligneFichier('label', cocheJeter(s), iconeFichier(s.nom), s, pourquoiSupprimer(s)))) : null,
+      suppressions.map((s) => ligneFichier('label', cocheJeter(s), visuelFichier(s), s, pourquoiSupprimer(s)))) : null,
     restent(laisses),
   ];
 }
@@ -555,8 +641,8 @@ function choixDestination({ id, destination, nePasBouger = false, surChangement 
     className: 'champ',
     value: destination?.sousDossier ?? '',
     maxLength: 80,
-    placeholder: 'Sous-dossier (facultatif)',
-    'aria-label': 'Sous-dossier, facultatif',
+    placeholder: 'Dossier dedans (facultatif)',
+    'aria-label': 'Dossier dedans, facultatif',
     disabled: etat.occupe || destination === null,
     onchange: () => surChangement(lire()),
   });
@@ -571,90 +657,122 @@ const formulaire = (surEnvoi, ...contenu) => el('form', {
 
 const boutonAjouter = (id, texte) => el('button', { id, type: 'submit', className: 'secondaire', disabled: etat.occupe }, texte);
 
-function ecranRegles() {
-  const { mots, types, familles } = etat.apercu.regles;
-  const { brouillon } = etat;
-  return [
-    entete('Règles', "Tribio regarde d'abord tes exceptions, puis tes mots, puis les familles, puis le type du fichier."),
-    avertissements(),
-    el('section', { className: 'carte' },
-      el('h2', {}, 'Selon un mot dans le nom'),
-      mots.length > 0 ? el('ul', {}, mots.map((regle, i) => el('li', { className: 'ligne' },
-        dossierDessine(),
-        el('span', { className: 'nom' }, el('span', {}, 'Le nom contient ', el('b', {}, `« ${regle.mot} »`)),
-          el('small', {}, `Vers ${nomDestination(regle.destination)}`)),
-        boutonSimple('Retirer', () => changerRegles({ mots: mots.filter((_, j) => j !== i) }), { 'aria-label': `Retirer la règle ${regle.mot}` }))))
-        : el('p', { className: 'discret' }, 'Aucune règle pour le moment.'),
-      formulaire(
-        () => changerRegles(
-          { mots: [...mots, { mot: brouillon.mot, destination: { base: brouillon.base, sousDossier: brouillon.sousDossier } }] },
-          () => Object.assign(brouillon, { mot: '', sousDossier: '' }),
-        ),
-        el('label', {}, el('small', {}, 'Mot à chercher'), el('input', {
-          id: 'mot',
-          type: 'text',
-          className: 'champ',
-          maxLength: 80,
-          placeholder: 'par exemple : vacances',
-          value: brouillon.mot,
-          disabled: etat.occupe,
-          oninput: (e) => { brouillon.mot = e.target.value; },
-        })),
-        el('div', { className: 'large' }, el('small', {}, 'Ranger dans'), choixDestination({
-          id: 'mot', destination: brouillon, surChangement: (destination) => Object.assign(brouillon, destination),
-        })),
-        boutonAjouter('ajouter-mot', 'Ajouter la règle'),
-      )),
-    el('section', { className: 'carte' }, el('label', { className: 'reglage' },
-      el('span', { className: 'nom' }, el('b', {}, 'Regrouper par famille'),
-        el('small', {}, 'Tribio compare les noms des fichiers, sur ton PC, et propose un dossier quand ils vont ensemble.')),
-      interrupteur({ id: 'familles', checked: familles, onchange: (e) => changerRegles({ familles: e.target.checked }) }))),
-    el('section', { className: 'carte' },
-      el('h2', {}, 'Selon le type de fichier'),
-      el('ul', {}, types.map((type) => el('li', { className: 'ligne' },
-        iconeType(type.nom),
-        el('span', { className: 'nom' }, el('span', {}, type.nom), el('small', {}, type.extensions.join(', '))),
-        choixDestination({
-          id: `type-${type.nom}`,
-          destination: type.destination,
-          nePasBouger: true,
-          surChangement: (destination) => changerRegles({
-            types: types.map((t) => (t === type ? { ...t, destination } : t)),
-          }),
-        })))),
-      el('p', { className: 'discret' }, 'Un type inconnu ne bouge pas, sauf si une règle par mot ou une famille le concerne.')),
-  ];
+function texteTrouves() {
+  const { trouves, brouillon } = etat;
+  if (brouillon.mot.trim() === '') return 'Tu peux écrire plusieurs mots, séparés par des virgules.';
+  if (trouves.length === 0) return "Aucun fichier pour le moment. La règle servira pour les prochains.";
+  const exemples = trouves.slice(0, 3).join(', ');
+  return `${pluriel(trouves.length, 'fichier trouvé', 'fichiers trouvés')} : ${exemples}${trouves.length > 3 ? '…' : ''}`;
 }
+
+function carteNouvelleRegle() {
+  const { brouillon } = etat;
+  const creer = () => ajouterMots(
+    motsDuBrouillon(),
+    { base: brouillon.base, sousDossier: brouillon.sousDossier },
+    () => { Object.assign(brouillon, { mot: '', sousDossier: '' }); etat.trouves = []; },
+  );
+  return el('section', { className: 'carte' },
+    el('h2', {}, 'Nouvelle règle'),
+    formulaire(creer,
+      el('label', {}, el('span', {}, 'Si le nom contient'), el('input', {
+        id: 'mot',
+        type: 'text',
+        className: 'champ',
+        maxLength: 200,
+        placeholder: 'par exemple : vacances',
+        value: brouillon.mot,
+        disabled: etat.occupe,
+        'aria-describedby': 'trouves',
+        oninput: (e) => { brouillon.mot = e.target.value; essayerBrouillon(); },
+      })),
+      el('div', { className: 'large' }, el('span', {}, 'alors ranger dans'), choixDestination({
+        id: 'mot', destination: brouillon, surChangement: (destination) => Object.assign(brouillon, destination),
+      })),
+      el('button', { id: 'ajouter-mot', type: 'submit', className: 'principal', disabled: etat.occupe }, 'Créer la règle')),
+    el('small', { id: 'trouves', role: 'status' }, texteTrouves()));
+}
+
+const carteReglesPretes = () => (etat.apercu.reglesPretes.length === 0 ? null : el('section', { className: 'carte' },
+  el('h2', {}, 'Prêtes à activer'),
+  el('ul', {}, etat.apercu.reglesPretes.map(({ nom, mots, destination, nombre }) => el('li', { className: 'ligne' },
+    dossierDessine({ dessin: destination.base }),
+    el('span', { className: 'nom', title: `Mots cherchés : ${mots.join(', ')}` }, el('span', {}, nom), el('small', {}, `Dans ${nomDestination(destination)}`)),
+    nombre > 0 ? el('small', {}, pluriel(nombre, 'fichier trouvé', 'fichiers trouvés')) : null,
+    boutonSimple('Activer', () => ajouterMots(mots, destination), { id: `prete-${nom}`, 'aria-label': `Activer la règle ${nom}` }))))));
+
+// Les mots qui vont au même endroit sont montrés ensemble.
+function carteTesRegles() {
+  const { mots } = etat.apercu.regles;
+  const groupes = Map.groupBy(mots, (regle) => nomDestination(regle.destination));
+  return el('section', { className: 'carte' },
+    el('h2', {}, 'Tes règles'),
+    groupes.size === 0 ? el('p', { className: 'discret' }, 'Aucune règle pour le moment.') : null,
+    el('ul', {}, [...groupes].map(([destination, regles]) => el('li', { className: 'ligne' },
+      dossierDessine({ dessin: regles[0].destination.base }),
+      el('span', { className: 'nom' }, el('span', {}, destination),
+        el('small', {}, `Si le nom contient ${regles.map((regle) => `« ${regle.mot} »`).join(' ou ')}`)),
+      boutonSimple('Retirer', () => changerRegles({ mots: mots.filter((regle) => !regles.includes(regle)) }), { 'aria-label': `Retirer la règle vers ${destination}` })))));
+}
+
+function carteTypes() {
+  const { types } = etat.apercu.regles;
+  return el('details', { id: 'types', className: 'carte', open: etat.typesOuverts, ontoggle: (e) => { etat.typesOuverts = e.target.open; } },
+    el('summary', { id: 'types-titre' }, el('span', { className: 'nom' }, el('b', {}, 'Tout le reste'),
+      el('small', {}, 'Les photos vont dans Images, les PDF dans Documents, les films dans Vidéos… Ouvre pour changer.'))),
+    el('ul', {}, types.map((type) => el('li', { className: 'ligne' },
+      iconeType(type.nom),
+      el('span', { className: 'nom', title: type.extensions.join(', ') }, el('span', {}, type.nom), el('small', {}, EXEMPLES[type.nom])),
+      choixDestination({
+        id: `type-${type.nom}`,
+        destination: type.destination,
+        nePasBouger: true,
+        surChangement: (destination) => changerRegles({
+          types: types.map((t) => (t === type ? { ...t, destination } : t)),
+        }),
+      })))),
+    el('p', { className: 'discret' }, 'Tribio laisse en place ce qu’il ne reconnaît pas, sauf si une de tes règles le concerne.'));
+}
+
+const ecranRegles = () => [
+  entete('Règles', 'Dis à Tribio où ranger tes fichiers, une fois pour toutes. Tes règles passent toujours en premier.'),
+  avertissements(),
+  carteReglesPretes(),
+  carteNouvelleRegle(),
+  carteTesRegles(),
+  el('section', { className: 'carte' }, el('label', { className: 'reglage' },
+    el('span', { className: 'nom' }, el('b', {}, 'Regrouper ce qui va ensemble'),
+      el('small', {}, 'Par exemple, plage.jpg et hôtel.pdf ensemble dans un dossier Vacances.')),
+    interrupteur({ id: 'familles', checked: etat.apercu.regles.familles, onchange: (e) => changerRegles({ familles: e.target.checked }) }))),
+  carteTypes(),
+];
 
 // ---------- Options ----------
 
-function carteMode() {
+function grandsChoixDuMode() {
   const choix = (mode, nom, explication) => el('button', {
     id: `mode-${mode}`,
     type: 'button',
     disabled: etat.occupe,
     'aria-pressed': String(etat.apercu.mode === mode),
-    onclick: () => changerMode(mode),
+    onclick: () => changerPreference('mode', mode),
   }, el('b', {}, nom), el('small', {}, explication));
-  return el('section', { className: 'carte' },
-    el('h2', {}, 'Mode'),
-    el('div', { className: 'grands-choix' },
-      choix('auto', 'Automatique', 'Tribio prépare tout. Tu choisis parmi ses suggestions.'),
-      choix('perso', 'Personnalisé', 'Tu règles toi-même les dossiers, les noms et les règles.')));
+  return el('div', { className: 'grands-choix', role: 'group', 'aria-label': 'Mode' },
+    choix('auto', 'Automatique', 'Tribio prépare tout. Tu choisis parmi ses suggestions.'),
+    choix('perso', 'Personnalisé', 'Tu règles toi-même les dossiers, les noms et les règles.'));
 }
 
-const COULEURS = { vert: 'Vert', bleu: 'Bleu', orange: 'Orange' };
-
-const carteCouleur = () => el('section', { className: 'carte' },
-  el('h2', {}, 'Couleur'),
-  el('div', { className: 'couleurs', role: 'group', 'aria-label': 'Couleur' },
-    Object.entries(COULEURS).map(([couleur, nom]) => el('button', {
-      id: `couleur-${couleur}`,
+// Une rangée de boutons pour une préférence, chacun avec sa pastille de couleur.
+const cartePreference = (nom, titre, valeurs) => el('section', { className: 'carte' },
+  el('h2', {}, titre),
+  el('div', { className: 'pastilles', role: 'group', 'aria-label': titre },
+    Object.entries(valeurs).map(([valeur, texte]) => el('button', {
+      id: `${nom}-${valeur}`,
       type: 'button',
       disabled: etat.occupe,
-      'aria-pressed': String(etat.apercu.couleur === couleur),
-      onclick: () => changerCouleur(couleur),
-    }, nom))));
+      'aria-pressed': String(etat.apercu[nom] === valeur),
+      onclick: () => changerPreference(nom, valeur),
+    }, texte))));
 
 function carteExceptions() {
   const { exceptions } = etat.apercu.regles;
@@ -692,18 +810,82 @@ function carteExceptions() {
       boutonAjouter('ajouter-exception', "Ajouter l'exception")));
 }
 
+function carteRefus() {
+  const { fichiers: nombre, familles } = etat.apercu.refus;
+  if (nombre === 0 && familles.length === 0) return null;
+  const refuses = [
+    nombre > 0 ? fichiers(nombre) : null,
+    familles.length > 0 ? `${familles.length > 1 ? 'les dossiers' : 'le dossier'} ${enListe(familles)}` : null,
+  ].filter(Boolean);
+  return el('section', { className: 'carte' },
+    el('h2', {}, 'Propositions refusées'),
+    el('div', { className: 'entete' },
+      el('div', {}, el('p', { className: 'discret' }, `Tribio ne propose plus : ${enListe(refuses)}.`)),
+      boutonSimple('Tout proposer à nouveau', () => { Object.values(etat.choix).forEach((c) => { delete c.active; }); reproposer(); }, { id: 'tout-reproposer' })));
+}
+
 const ecranOptions = () => [
   el('h1', {}, 'Options'),
   avertissements(),
-  carteMode(),
+  el('section', { className: 'carte' }, el('h2', {}, 'Mode'), grandsChoixDuMode()),
   el('section', { className: 'carte' }, el('h2', {}, 'Dossiers à ranger'), choixDesDossiers()),
   carteExceptions(),
-  carteCouleur(),
+  carteRefus(),
+  cartePreference('theme', 'Thème', { sombre: 'Sombre', clair: 'Clair' }),
+  cartePreference('couleur', 'Couleur', { vert: 'Vert', bleu: 'Bleu', orange: 'Orange' }),
   el('section', { className: 'carte a-propos' },
     el('img', { src: 'logo.svg', width: 48, height: 48, alt: '' }),
     el('p', {}, el('b', {}, 'Tribio'), ` ${etat.apercu.version}`, el('br'), 'Développé par Rémi Poulet-Denecque', el('br'),
-      el('small', {}, "Tout reste sur ton PC, rien n'est envoyé."))),
+      el('small', {}, "Tout reste sur ton PC, rien n'est envoyé.")),
+    boutonSimple('Revoir le guide', () => { etat.etape = 0; allerA('guide'); }, { id: 'revoir-guide' })),
 ];
+
+// ---------- Guide de départ ----------
+
+const ligneGuide = (dessin, titre, explication) => el('li', { className: 'ligne' },
+  el('span', { className: 'icone' }, icone(dessin, 20)),
+  el('span', { className: 'nom' }, el('b', {}, titre), el('small', {}, explication)));
+
+const ETAPES = [
+  () => [
+    el('img', { src: 'logo.svg', width: 60, height: 60, alt: '' }),
+    el('h1', {}, 'Bienvenue dans Tribio'),
+    el('p', {}, 'Tribio range les fichiers qui traînent sur ton PC dans les bons dossiers : les photos dans Images, les PDF dans Documents, et ainsi de suite.'),
+    el('p', { className: 'discret' }, "Tout reste sur ton PC. Rien n'est envoyé sur Internet.", el('br'), 'Développé par Rémi Poulet-Denecque.'),
+  ],
+  () => [
+    el('h1', {}, 'Comment veux-tu ranger ?'),
+    grandsChoixDuMode(),
+    el('p', { className: 'discret' }, 'Tu pourras changer à tout moment.'),
+  ],
+  () => [el('h1', {}, 'Quels dossiers veux-tu ranger ?'), choixDesDossiers()],
+  () => [
+    el('h1', {}, "C'est toi qui décides"),
+    el('ul', {},
+      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et regroupe ce qui va ensemble.'),
+      ligneGuide('valide', 'Tu vérifies', 'Décoche ce que tu veux laisser. Rien ne bouge avant ton clic sur Ranger.'),
+      ligneGuide('historique', 'Tu peux annuler', "Chaque déplacement est noté dans l'Historique.")),
+  ],
+];
+
+function ecranGuide() {
+  const { etape } = etat;
+  const derniere = etape === ETAPES.length - 1;
+  const changer = (nouvelle) => { etat.etape = nouvelle; afficher(); window.scrollTo(0, 0); };
+  const finir = () => changerPreference('guide', 'vu').then(() => allerA('accueil'));
+  return [
+    avertissements(),
+    el('section', { className: 'carte guide' },
+      ETAPES[etape](),
+      el('div', { className: 'entete' },
+        el('small', {}, `Étape ${etape + 1} sur ${ETAPES.length}`),
+        derniere ? null : boutonSimple('Passer', finir, { id: 'guide-passer' }),
+        etape > 0 ? boutonSimple('Retour', () => changer(etape - 1), { id: 'guide-retour' }) : null,
+        el('button', {
+          id: 'guide-suite', type: 'button', className: 'principal', disabled: etat.occupe, onclick: () => (derniere ? finir() : changer(etape + 1)),
+        }, derniere ? 'Commencer' : 'Suivant'))),
+  ];
+}
 
 // ---------- Affichage ----------
 
@@ -713,11 +895,13 @@ const ECRANS = {
   regles: { nom: 'Règles', construire: ecranRegles, visible: () => etat.apercu?.mode === 'perso' },
   historique: { nom: 'Historique', construire: ecranHistorique },
   options: { nom: 'Options', construire: ecranOptions },
+  guide: { nom: 'Guide', construire: ecranGuide, visible: () => false },
 };
 
 function afficher() {
   const actif = document.activeElement?.id;
   const position = window.scrollY;
+  surveillant.disconnect();
 
   menu.replaceChildren(...Object.entries(ECRANS).filter(([, { visible }]) => visible?.() ?? true).map(([cle, { nom }]) => el('button', {
     type: 'button',
@@ -727,6 +911,7 @@ function afficher() {
     onclick: () => allerA(cle),
   }, icone(cle, 16), nom)));
 
+  document.body.classList.toggle('sans-menu', etat.ecran === 'guide');
   document.body.dataset.couleur = etat.apercu?.couleur ?? 'vert';
   ecran.setAttribute('aria-busy', etat.occupe);
   if (etat.apercu) {
@@ -743,4 +928,7 @@ function afficher() {
   window.scrollTo(0, position);
 }
 
-demander(analyser);
+demander(async () => {
+  await analyser();
+  if (etat.apercu.guide === 'a-voir') etat.ecran = 'guide';
+});

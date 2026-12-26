@@ -102,9 +102,9 @@ test('si la destination est illisible, le fichier reste en place', async (t) => 
 test('les réglages sont retenus, et un fichier abîmé ne bloque rien', (t) => {
   const fichier = path.join(fauxDossier(t), 'profil', 'reglages.json');
   const regles = { ...creerReglesParDefaut(), familles: true };
-  const depart = { mode: 'auto', couleur: 'vert', dossiers: { bureau: true, telechargements: true }, ajoutes: [], regles };
+  const depart = { mode: 'auto', couleur: 'vert', theme: 'sombre', guide: 'a-voir', dossiers: { bureau: true, telechargements: true }, ajoutes: [], regles, refus: { fichiers: [], familles: [] } };
   assert.deepEqual(lireReglages(fichier), depart);
-  const nouveaux = { mode: 'perso', couleur: 'bleu', dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }], regles: { ...regles, mots: [], familles: false } };
+  const nouveaux = { mode: 'perso', couleur: 'bleu', theme: 'clair', guide: 'vu', dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }], regles: { ...regles, mots: [], familles: false }, refus: { fichiers: [{ source: 'C:\\a.jpg', taille: 1, modifieLe: 2 }], familles: ['Vacances'] } };
   ecrireReglages(fichier, nouveaux);
   assert.deepEqual(lireReglages(fichier), nouveaux);
   for (const abime of ['{"doss', 'null', '{"couleur":"rose"}', '{"ajoutes":[null,{"chemin":"relatif"}]}']) {
