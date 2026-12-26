@@ -17,7 +17,8 @@ Tribio est une application Windows (Electron) qui range les fichiers selon des r
 - Ne pas toucher aux raccourcis, dossiers, fichiers cachés ou système, ni aux téléchargements en cours.
 - Laisser en place les fichiers ouverts ou bloqués, et le signaler.
 - Ne pas fouiller dans les sous-dossiers.
-- Tout reste sur le PC, rien n'est envoyé sur Internet.
+- Les fichiers et ce que Tribio en sait restent sur le PC, rien n'est envoyé sur Internet.
+- Seule exception au réseau coupé, demandée le 26 décembre 2026 : Tribio se met à jour depuis les versions publiées sur GitHub (`src/principal/mises-a-jour.js`). Jamais de clé GitHub dans l'application, jamais de redémarrage pendant un rangement.
 
 ## Technique
 

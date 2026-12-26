@@ -319,13 +319,13 @@ function parDestination(deplacements) {
     const parties = nom.split(' > ');
     const dans = parties.slice(regle.parDate ? 0 : 1, -1).join(' > ');
     const mots = [...new Set(liste.map((d) => d.regle.valeur).filter((mot) => mot !== null))].slice(0, 3).join(', ');
-    const raisons = { mot: `Ta règle : ${mots}`, famille: regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`, type: `Type : ${regle.valeur}` };
+    const raisons = { mot: `Ta règle : ${mots}`, famille: (regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`) + (liste.some((d) => d.regle.anneeProbable) ? ', année à vérifier' : ''), type: `Type : ${regle.valeur}` };
     return {
       nom, liste, cle: regle.famille ?? nom, famille: regle.famille, court: parties.at(-1), dans: regle.famille ? dans : '', raison: raisons[regle.par], par: regle.par,
     };
   }).sort((a, b) => {
     const [ensembleA, ensembleB] = [ensemble(a.liste[0]), ensemble(b.liste[0])];
-    return tailles.get(ensembleB) - tailles.get(ensembleA) || ensembleA.localeCompare(ensembleB) || b.liste.length - a.liste.length;
+    return tailles.get(ensembleB) - tailles.get(ensembleA) || ensembleA.localeCompare(ensembleB) || a.nom.localeCompare(b.nom, 'fr');
   });
 }
 
@@ -937,7 +937,7 @@ const ecranOptions = () => [
   el('section', { className: 'carte a-propos' },
     el('img', { src: 'logo.svg', width: 48, height: 48, alt: '' }),
     el('p', {}, el('b', {}, 'Tribio'), ` ${etat.apercu.version}`, el('br'), 'Développé par Rémi Poulet-Denecque', el('br'),
-      el('small', {}, "Tout reste sur ton PC, rien n'est envoyé.")),
+      el('small', {}, "Tes fichiers restent sur ton PC, rien n'est envoyé. Tribio va sur Internet seulement pour se mettre à jour, depuis GitHub.")),
     boutonSimple('Revoir le guide', () => { etat.etape = 0; allerA('guide'); }, { id: 'revoir-guide' })),
 ];
 
@@ -952,7 +952,7 @@ const ETAPES = [
     el('img', { src: 'logo.svg', width: 60, height: 60, alt: '' }),
     el('h1', {}, 'Bienvenue dans Tribio'),
     el('p', {}, 'Tribio range les fichiers qui traînent sur ton PC dans les bons dossiers : les photos dans Images, les PDF dans Documents, et ainsi de suite.'),
-    el('p', { className: 'discret' }, "Tout reste sur ton PC. Rien n'est envoyé sur Internet.", el('br'), 'Développé par Rémi Poulet-Denecque.'),
+    el('p', { className: 'discret' }, "Tes fichiers restent sur ton PC. Tribio va sur Internet seulement pour se mettre à jour.", el('br'), 'Développé par Rémi Poulet-Denecque.'),
   ],
   () => [
     el('h1', {}, 'Comment veux-tu ranger ?'),
@@ -1053,3 +1053,24 @@ demander(async () => {
   }
   await analyser();
 });
+
+// ---------- Mise à jour ----------
+
+// À part des écrans, pour ne pas déranger ce qui est en train d'être fait.
+function annoncerVersion(version) {
+  if (version === null) return;
+  const aide = el('small', {}, "Sinon, il s'installera à la fermeture.");
+  document.getElementById('mise-a-jour').replaceChildren(
+    el('b', {}, `Tribio ${version} est prêt`),
+    el('button', {
+      id: 'redemarrer',
+      type: 'button',
+      className: 'secondaire',
+      onclick: async () => {
+        if (!(await window.tribio.installerMiseAJour())) aide.textContent = 'Un rangement est en cours. Réessaie juste après.';
+      },
+    }, 'Redémarrer Tribio'),
+    aide);
+}
+window.tribio.quandVersionPrete(annoncerVersion);
+window.tribio.versionPrete().then(annoncerVersion);

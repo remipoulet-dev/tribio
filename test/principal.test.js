@@ -91,7 +91,7 @@ test('l’aperçu tient compte des noms déjà présents et des familles modifi�
 
 test('renommer ou couper un dossier tient compte de ses sous-dossiers', async (t) => {
   const bureau = fauxDossier(t, ['anglais 1.pdf', 'anglais 2.pdf', 'cours.pdf']);
-  const { fichiers } = await lireDossiers([bureau]);
+  const fichiers = (await lireDossiers([bureau])).fichiers.map((f) => ({ ...f, modifieLe: undefined })); // sans date
   const documents = path.join(bureau, 'Documents');
   const ranger = (choix) => {
     const { deplacements } = construireApercu({ fichiers, regles: creerReglesParDefaut(), emplacements: { documents }, choix });
@@ -111,9 +111,9 @@ test('une règle préparée depuis un dossier daté ne garde pas la date', () =>
   })));
   const preparer = (choix) => construireApercu({ fichiers, regles: creerReglesParDefaut(), emplacements: { documents: 'C:\\Documents' }, choix }).deplacements[0];
   const { cible, motPropose, dossierPropose } = preparer({});
-  assert.deepEqual([cible.sousDossier, motPropose, dossierPropose], ['Cours\\Anglais\\2023-2024', 'anglais', 'Cours\\Anglais']);
-  assert.equal(preparer({ 'Cours\\Anglais\\2023-2024': { active: false } }).cible.sousDossier, 'Cours\\Anglais');
-  assert.equal(preparer({ 'Cours\\Anglais': { active: false } }).cible.sousDossier, 'Cours');
+  assert.deepEqual([cible.sousDossier, motPropose, dossierPropose], ['Cours\\2023-2024\\Anglais', 'anglais', 'Cours\\Anglais']);
+  assert.equal(preparer({ 'Cours\\2023-2024\\Anglais': { active: false } }).cible.sousDossier, 'Cours\\2023-2024');
+  assert.equal(preparer({ 'Cours\\2023-2024': { active: false } }).cible.sousDossier, 'Cours');
 });
 
 test('si la destination est illisible, le fichier reste en place', async (t) => {

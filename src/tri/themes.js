@@ -7,7 +7,8 @@
 //   ou si l'utilisateur a déjà plusieurs documents sûrs sur ce sujet.
 // indices : ne disent pas grand-chose seuls (« chapitre »), mais confirment les mots fragiles.
 // sousDossiers : créés seulement s'ils contiennent plusieurs fichiers. « enDernier » : si aucun autre ne convient.
-// parAnnee : s'il y a beaucoup de fichiers sur plusieurs années, une année « scolaire » ou « civile » par sous-dossier.
+// parAnnee : s'il y a beaucoup de fichiers sur plusieurs années, un sous-dossier par année.
+// anneeScolaireDAbord : toujours l'année scolaire, puis le sujet : « Cours > 2024-2025 > Anglais ».
 const THEMES = [
   {
     nom: 'Vacances',
@@ -19,7 +20,7 @@ const THEMES = [
   },
   {
     nom: 'Travail',
-    parAnnee: 'civile',
+    parAnnee: true,
     mots: ['bulletin de paie', 'bulletin paie', 'bulletin de salaire', 'bulletin salaire', 'fiche de paie', 'fiche paie', 'fiches de paie', 'contrat de travail', 'contrat travail', 'arret de travail'],
   },
   {
@@ -32,12 +33,12 @@ const THEMES = [
   },
   {
     nom: 'Banque',
-    parAnnee: 'civile',
+    parAnnee: true,
     mots: ['releve compte', 'releve de compte', 'releve bancaire', 'rib', 'virement'],
   },
   {
     nom: 'Impôts',
-    parAnnee: 'civile',
+    parAnnee: true,
     mots: ['impot', 'avis imposition', 'avis d imposition', 'declaration de revenus', 'declaration revenus'],
   },
   {
@@ -66,7 +67,7 @@ const THEMES = [
   },
   {
     nom: 'Cours',
-    parAnnee: 'scolaire',
+    anneeScolaireDAbord: true,
     mots: [
       'cours', 'expose', 'revision', 'devoir', 'dissertation', 'interro', 'interrogation', 'controle continu', 'td', 'tp',
       'bts', 'dut', 'baccalaureat', 'cap blanc', 'grand oral', 'fiche de revision', 'fiches de revision',

@@ -16,6 +16,7 @@ const { marquerRefuses, noterRefus } = require('./refus');
 const { miniature } = require('./miniatures');
 const { Historique } = require('./historique');
 const { ranger, annuler } = require('./rangement');
+const { suivreMisesAJour } = require('./mises-a-jour');
 
 let occupe = false; // vrai pendant que des fichiers bougent
 
@@ -121,10 +122,26 @@ function brancherActions(page, dossierEssai = null) {
     return { ...resultat, laisses: laisses.length };
   }));
 
+  // Seulement pour le vrai Tribio installé, ni en mode essai ni pendant le développement.
+  let versionPrete = null;
+  const suivi = app.isPackaged && dossierEssai === null ? suivreMisesAJour((prete) => {
+    versionPrete = prete;
+    BrowserWindow.getAllWindows().forEach((fenetre) => fenetre.webContents.send('tribio:version-prete', prete));
+  }) : null;
+  repondre('tribio:version-prete', () => versionPrete);
+
+  // Renvoie false si ce n'est pas le moment : on ne redémarre jamais pendant un rangement.
+  repondre('tribio:installer-mise-a-jour', () => {
+    if (occupe || versionPrete === null) return false;
+    suivi.installer();
+    return true;
+  });
+
   // Ferme Tribio et le rouvre, avec de faux fichiers ou avec les vrais.
   repondre('tribio:changer-essai', (_evenement, essai) => {
     if (occupe) throw new Error('Un rangement est en cours');
     const options = process.argv.slice(1).filter((option) => option !== '--essai');
+    suivi?.remettreAPlusTard(); // sinon l'installation et la réouverture se gêneraient
     app.relaunch({ args: essai === true ? [...options, '--essai'] : options });
     app.quit();
   });

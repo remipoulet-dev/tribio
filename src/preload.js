@@ -17,4 +17,7 @@ contextBridge.exposeInMainWorld('tribio', {
   activerDossier: (id, actif) => ipcRenderer.invoke('tribio:activer-dossier', id, actif),
   ajouterDossier: () => ipcRenderer.invoke('tribio:ajouter-dossier'),
   retirerDossier: (id) => ipcRenderer.invoke('tribio:retirer-dossier', id),
+  versionPrete: () => ipcRenderer.invoke('tribio:version-prete'),
+  quandVersionPrete: (action) => { ipcRenderer.on('tribio:version-prete', (_evenement, version) => action(version)); },
+  installerMiseAJour: () => ipcRenderer.invoke('tribio:installer-mise-a-jour'),
 });

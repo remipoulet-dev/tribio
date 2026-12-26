@@ -8,7 +8,7 @@ const MAINTENANT = le(2026, 12, 26);
 const lisible = (d) => d && [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
 const dater = (nom, modifieLe) => {
   const f = { nom, modifieLe };
-  return lisible(daterFichiers([f], MAINTENANT).get(f));
+  return lisible(daterFichiers([f], MAINTENANT).get(f).date);
 };
 
 test('la date écrite dans le nom passe avant celle du fichier', () => {
@@ -16,6 +16,7 @@ test('la date écrite dans le nom passe avant celle du fichier', () => {
     'Anglais 16.11.2024.docx': '2024-11-16', 'demande_V1_20241105.PDF': '2024-11-5', 'scan_08-03-2025-101500.pdf': '2025-3-8',
     '2024-03-05 notes.txt': '2024-3-5', 'devoir 16.11.24.docx': '2024-11-16', 'IMG_20230714_120000.jpg': '2023-7-14',
     'IMG-20230714-WA0001.jpg': '2023-7-14', 'réunion 21 Avril 2025.docx': '2025-4-21', 'avril 2025.pdf': '2025-4-1',
+    'planning 2023-2024.pdf': '2023-11-1',
   };
   for (const [nom, attendu] of Object.entries(cas)) assert.equal(dater(nom, le(2026, 5, 1)), attendu, nom);
 });
@@ -37,8 +38,8 @@ test('des fichiers copiés tous le même jour n’ont pas de date fiable', () =>
   const copies = Array.from({ length: 12 }, (_, i) => ({ nom: `doc ${i}.pdf`, modifieLe: le(2026, 5, 1) }));
   const autre = { nom: 'autre.pdf', modifieLe: le(2025, 5, 1) };
   const dates = daterFichiers([...copies, autre], MAINTENANT);
-  assert.equal(dates.get(copies[0]), null);
-  assert.equal(lisible(dates.get(autre)), '2025-5-1');
+  assert.equal(dates.get(copies[0]).date, null);
+  assert.equal(lisible(dates.get(autre).date), '2025-5-1');
 });
 
 test('une année scolaire va d’août à juillet', () => {
