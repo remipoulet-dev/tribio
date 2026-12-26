@@ -1,0 +1,96 @@
+// « npm run test:fenetre » : ouvre Tribio avec un faux PC, clique, vérifie l'affichage
+// et s'assure qu'aucun fichier n'a bougé. Enregistre deux images dans « captures ».
+const { app } = require('electron');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { installerFauxPc } = require('./faux-pc');
+
+const racine = installerFauxPc(app);
+const captures = path.join(__dirname, '..', 'captures');
+const contenu = () => fs.readdirSync(racine, { recursive: true })
+  .filter((nom) => !nom.startsWith('Réglages de Tribio')).sort();
+const avant = contenu();
+// Sous Windows, « cache.pdf » est un fichier caché : il ne doit pas être proposé.
+const total = process.platform === 'win32' ? 19 : 20;
+
+const pause = (ms) => new Promise((suite) => { setTimeout(suite, ms); });
+
+async function verifier(page) {
+  const dansLaPage = (code) => page.executeJavaScript(code);
+  const attendre = async (condition) => {
+    for (let essai = 0; essai < 150; essai += 1) {
+      if (await dansLaPage(`Boolean(${condition})`)) return;
+      await pause(200);
+    }
+    throw new Error(`Jamais arrivé : ${condition}\n${await dansLaPage('document.body.innerText')}`);
+  };
+  const pret = "document.getElementById('ecran').ariaBusy === 'false'";
+  const texte = () => dansLaPage("document.getElementById('ecran').textContent");
+  const photographier = async (nom) => {
+    await pause(500);
+    fs.mkdirSync(captures, { recursive: true });
+    fs.writeFileSync(path.join(captures, nom), (await page.capturePage()).toPNG());
+  };
+
+  await attendre(`${pret} && document.getElementById('analyser')`);
+  assert.ok((await texte()).startsWith(`${total} fichiers à ranger`), await texte());
+  await photographier('accueil.png');
+
+  await dansLaPage("document.getElementById('analyser').click()");
+  await attendre(`${pret} && document.getElementById('compte')`);
+  const apercu = await texte();
+  for (const attendu of [
+    'Documents/Vacances', "Documents/Recherche d'emploi", 'Documents/Études', 'Documents/Factures',
+    'deviendra « photo (1).jpg »', 'Téléchargement en cours', 'Raccourci', 'Type inconnu', `${total} fichiers cochés sur ${total}`,
+  ]) assert.ok(apercu.includes(attendu), `Absent de l'aperçu : ${attendu}\n${apercu}`);
+  assert.ok(!apercu.includes('au-fond.jpg'), 'Un sous-dossier a été fouillé');
+  if (process.platform === 'win32') assert.ok(!apercu.includes('cache.pdf'), 'Un fichier caché est proposé');
+  assert.ok(!apercu.includes("n'a pas donné assez d'informations"), apercu);
+  await photographier('apercu.png');
+
+  // Décocher un fichier.
+  await dansLaPage("document.querySelector('.coche').click()");
+  assert.ok((await texte()).includes(`${total - 1} fichiers cochés sur ${total}`));
+
+  // Renommer une famille, refuser un nom interdit, puis couper la famille.
+  const nommer = (nom) => dansLaPage(`{
+    const champ = document.getElementById('nom-Vacances');
+    champ.value = ${JSON.stringify(nom)};
+    champ.dispatchEvent(new Event('change'));
+  }`);
+  await nommer('Été 2026');
+  await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Documents/Été 2026')`);
+  await nommer('..\\Ailleurs');
+  await attendre(`${pret} && document.getElementById('ecran').textContent.includes("Windows n'accepte pas")`);
+  await dansLaPage("document.getElementById('famille-Vacances').click()");
+  await attendre(`${pret} && !document.getElementById('ecran').textContent.includes('Documents/Vacances')`);
+
+  // Ne plus surveiller le Bureau, et le retenir.
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  await dansLaPage("document.getElementById('dossier-bureau').click()");
+  await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Pas surveillé')`);
+  const reglages = JSON.parse(fs.readFileSync(path.join(racine, 'Réglages de Tribio', 'reglages.json'), 'utf8'));
+  assert.equal(reglages.dossiers.bureau, false);
+
+  assert.deepEqual(contenu(), avant, 'Des fichiers ont bougé');
+}
+
+app.on('web-contents-created', (_evenement, page) => {
+  const erreurs = [];
+  page.on('console-message', ({ level, message }) => { if (level === 'error') erreurs.push(message); });
+  page.once('did-finish-load', async () => {
+    let code = 0;
+    try {
+      await verifier(page);
+      assert.deepEqual(erreurs, []);
+      console.log('Fenêtre vérifiée : tout va bien.');
+    } catch (erreur) {
+      console.error(erreur);
+      code = 1;
+    }
+    app.exit(code);
+  });
+});
+
+require('../src/main');

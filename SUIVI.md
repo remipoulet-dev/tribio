@@ -1,12 +1,12 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 2 faite, en attente d'accord. L'ouverture de la fenêtre reste à essayer sur un PC Windows.
+**Où on en est :** étape 3 faite, en attente d'accord.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Projet, dépôt et fenêtre vide qui s'ouvre | Faite |
-| 2 | Moteur de tri avec tests, sans rien déplacer | Faite, en attente d'accord |
-| 3 | Choix des dossiers et aperçu | À faire |
+| 2 | Moteur de tri avec tests, sans rien déplacer | Faite |
+| 3 | Choix des dossiers et aperçu | Faite, en attente d'accord |
 | 4 | Rangement réel, historique et annulation | À faire |
 | 5 | Écrans Règles et Options | À faire |
 | 6 | Guide, thèmes et icône | À faire |
@@ -48,9 +48,24 @@
 - Les familles sont repérées par les noms seulement : Tribio n'ouvre pas les fichiers et ne regarde que les dossiers choisis, sans les sous-dossiers.
 - Une proposition acceptée devient une ou plusieurs règles par mot, modifiables comme les autres.
 
+## Étape 3 (26 décembre 2026)
+
+**Fait**
+
+- Accueil : dossiers à ranger (Bureau, Téléchargements et ceux qu'on ajoute), nombre de fichiers, dossiers proposés, bouton Analyser.
+- Aperçu : familles à renommer ou à couper, liste « fichier → destination » avec cases à cocher, fichiers laissés en place avec la raison.
+- Style de la maquette, logo choisi et mention « Développé par Rémi Poulet-Denecque ». La police Figtree est incluse dans l'application.
+- Les dossiers choisis sont retenus d'une fois sur l'autre.
+- Tribio demande à Windows quels fichiers sont cachés ou système. Sans réponse, il les laisse en place.
+- Un disque entier, les dossiers de Windows et ceux des programmes ne peuvent pas être ajoutés.
+- `npm run essai` ouvre Tribio avec un faux PC, sans lire les vrais fichiers.
+- GitHub essaie Tribio sur une machine Windows à chaque proposition de changement (`.github/workflows/essai-windows.yml`).
+
+**Pas encore là**
+
+- Rien n'est déplacé : le bouton Ranger est grisé jusqu'à l'étape 4.
+
 **À prévoir**
 
-- Étape 3 : montrer les propositions de familles, à accepter ou refuser, avant l'aperçu.
-- Étape 3 : lire les vrais dossiers et demander à Windows quels fichiers sont cachés ou système.
-- Étape 3 : reprendre le style de la maquette, le logo choisi et la mention « Développé par Rémi Poulet-Denecque ».
 - Étape 4 : repérer les fichiers ouverts ou bloqués au moment du rangement.
+- Étape 6 : thème clair, guide et icône, d'après la maquette.

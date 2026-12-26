@@ -12,6 +12,10 @@ function contientExtension(extensions, nom) {
   return extension !== '' && extensions.some((e) => sansPoint(e) === extension);
 }
 
+function trouverType(nom, types) {
+  return types.find(({ extensions }) => contientExtension(extensions, nom));
+}
+
 // Priorité : exceptions, puis mot dans le nom, puis type.
 function choisirRegle(nom, regles) {
   const { exceptions, mots, types } = regles;
@@ -19,9 +23,15 @@ function choisirRegle(nom, regles) {
     return { laisser: 'exception' };
   }
   const parMot = mots.find(({ mot }) => contientMot(nom, mot));
-  if (parMot) return { destination: parMot.destination, regle: { par: 'mot', valeur: parMot.mot } };
+  if (parMot) {
+    // Une famille acceptée est une règle par mot qui porte en plus le nom de sa famille.
+    const regle = parMot.famille === undefined
+      ? { par: 'mot', valeur: parMot.mot }
+      : { par: 'famille', valeur: parMot.mot, famille: parMot.famille };
+    return { destination: parMot.destination, regle };
+  }
 
-  const parType = types.find(({ extensions }) => contientExtension(extensions, nom));
+  const parType = trouverType(nom, types);
   if (parType) return { destination: parType.destination, regle: { par: 'type', valeur: parType.nom } };
 
   return { laisser: 'type-inconnu' };
@@ -33,7 +43,8 @@ function choisirRegle(nom, regles) {
  * fichiers : [{ dossier, nom, taille, estDossier, estLien, estCache, estSysteme }]
  * regles : voir regles-par-defaut.js
  * dossiers : emplacements donnés par Windows (images, documents, videos, musique, telechargements)
- * nomsExistants : fonction qui donne les noms déjà présents dans un dossier de destination
+ * nomsExistants : fonction qui donne les noms déjà présents dans un dossier de destination,
+ *   ou null si ce dossier ne peut pas être lu (ses fichiers restent alors en place)
  *
  * Renvoie { deplacements, laisses }. Chaque fichier reçu est dans l'une des deux listes.
  */
@@ -54,7 +65,8 @@ function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
   function nomsPris(dossier) {
     const k = cle(dossier);
     if (!nomsPrisParDossier.has(k)) {
-      nomsPrisParDossier.set(k, new Set(nomsExistants(dossier).map((nom) => nom.toLowerCase())));
+      const noms = nomsExistants(dossier);
+      nomsPrisParDossier.set(k, noms && new Set(noms.map((nom) => nom.toLowerCase())));
     }
     return nomsPrisParDossier.get(k);
   }
@@ -74,6 +86,7 @@ function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
     if (memeDossier(dossier, dossierFinal)) { laisser('deja-range'); continue; }
 
     const pris = nomsPris(dossierFinal);
+    if (pris === null) { laisser('destination-illisible'); continue; }
     const nomFinal = nomLibre(nom, pris);
     pris.add(nomFinal.toLowerCase());
 
@@ -84,6 +97,7 @@ function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
       dossierFinal,
       source: chemin.join(dossier, nom),
       destination: chemin.join(dossierFinal, nomFinal),
+      cible: choix.destination,
       regle: choix.regle,
     });
   }
@@ -91,4 +105,4 @@ function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
   return { deplacements, laisses };
 }
 
-module.exports = { choisirRegle, preparerRangement };
+module.exports = { choisirRegle, trouverType, preparerRangement };

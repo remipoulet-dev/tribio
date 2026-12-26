@@ -1,0 +1,129 @@
+// Tests de la lecture des dossiers et des réglages, sur de faux dossiers temporaires.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { lireDossiers } = require('../src/principal/lecture');
+const { interpreter } = require('../src/principal/attributs-windows');
+const { construireApercu } = require('../src/principal/apercu');
+const { listerDossiers, raisonDeRefuser } = require('../src/principal/dossiers');
+const { lireReglages, ecrireReglages } = require('../src/principal/reglages');
+const { creerReglesParDefaut } = require('../src/tri/regles-par-defaut');
+
+const sousWindows = process.platform === 'win32';
+
+function fauxDossier(t, noms = []) {
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'tribio-test-'));
+  t.after(() => fs.rmSync(dossier, { recursive: true }));
+  noms.forEach((nom) => fs.writeFileSync(path.join(dossier, nom), 'abc'));
+  return dossier;
+}
+
+const parNom = (fichiers) => Object.fromEntries(fichiers.map((f) => [f.nom, f]));
+
+test('la lecture décrit les fichiers sans entrer dans les sous-dossiers', async (t) => {
+  const dossier = fauxDossier(t, ['été & fête.jpg', 'notes.txt']);
+  fs.mkdirSync(path.join(dossier, 'Sous'));
+  fs.writeFileSync(path.join(dossier, 'Sous', 'au-fond.jpg'), 'abc');
+  const { fichiers, erreurs, attributsManquants } = await lireDossiers([dossier]);
+  const lus = parNom(fichiers);
+  assert.deepEqual(Object.keys(lus).sort(), ['Sous', 'notes.txt', 'été & fête.jpg']);
+  assert.equal(lus.Sous.estDossier, true);
+  assert.equal(lus['été & fête.jpg'].taille, 3);
+  assert.equal(lus['été & fête.jpg'].estCache, false);
+  assert.deepEqual(erreurs, []);
+  assert.equal(attributsManquants, false);
+});
+
+test('un dossier introuvable est signalé et les autres sont lus', async (t) => {
+  const dossier = fauxDossier(t, ['a.jpg']);
+  const absent = path.join(dossier, 'absent');
+  const { fichiers, erreurs } = await lireDossiers([absent, dossier]);
+  assert.deepEqual(erreurs, [absent]);
+  assert.deepEqual(fichiers.map((f) => f.nom), ['a.jpg']);
+});
+
+test('Windows signale les fichiers cachés et système', { skip: !sousWindows }, async (t) => {
+  const premier = fauxDossier(t, ['caché.jpg', 'système.jpg', 'normal.jpg']);
+  const second = fauxDossier(t, ['caché.jpg']);
+  execFileSync('attrib', ['+h', path.join(premier, 'caché.jpg')]);
+  execFileSync('attrib', ['+s', path.join(premier, 'système.jpg')]);
+  const { fichiers } = await lireDossiers([premier, second]);
+  const lus = parNom(fichiers.filter((f) => f.dossier === premier));
+  assert.deepEqual([lus['caché.jpg'].estCache, lus['caché.jpg'].estSysteme], [true, false]);
+  assert.deepEqual([lus['système.jpg'].estCache, lus['système.jpg'].estSysteme], [false, true]);
+  assert.deepEqual([lus['normal.jpg'].estCache, lus['normal.jpg'].estSysteme], [false, false]);
+  assert.equal(fichiers.find((f) => f.dossier === second).estCache, false);
+});
+
+test('la réponse de Windows est bien comprise', () => {
+  const lus = interpreter('0|34|caché.jpg\n1|36|a|b.jpg\n1|128|normal.jpg\nligne bizarre\n', ['A', 'B']);
+  assert.deepEqual(lus.get('A').get('caché.jpg'), { estCache: true, estSysteme: false });
+  assert.deepEqual(lus.get('B').get('a|b.jpg'), { estCache: false, estSysteme: true });
+  assert.deepEqual(lus.get('B').get('normal.jpg'), { estCache: false, estSysteme: false });
+  assert.equal(interpreter('', ['A']).get('A').size, 0);
+});
+
+test('l’aperçu tient compte des noms déjà présents et des familles modifiées', async (t) => {
+  const bureau = fauxDossier(t, ['photo.jpg', 'plage.jpg', 'hotel.jpg']);
+  const images = fauxDossier(t, ['photo.jpg']);
+  const { fichiers } = await lireDossiers([bureau]);
+  const preparer = (choix) => {
+    const apercu = construireApercu({ fichiers, regles: creerReglesParDefaut(), emplacements: { images }, choix });
+    const cibles = Object.fromEntries(apercu.deplacements.map((d) => [d.nom, [d.cible.sousDossier, d.nomFinal, d.regle.par]]));
+    return { familles: apercu.familles, cibles };
+  };
+  const { familles, cibles } = preparer({});
+  assert.deepEqual(familles.map((f) => [f.id, f.nombre, f.active]), [['Vacances', 2, true]]);
+  assert.deepEqual(cibles['photo.jpg'], [undefined, 'photo (1).jpg', 'type']);
+  assert.deepEqual(cibles['plage.jpg'], ['Vacances', 'plage.jpg', 'famille']);
+
+  assert.equal(preparer({ Vacances: { active: true, nom: ' Été ' } }).cibles['plage.jpg'][0], 'Été');
+  assert.equal(preparer({ Vacances: { active: false } }).cibles['plage.jpg'][2], 'type');
+  for (const nom of ['', '..', 'a\\b', 'a/b', 'a?']) {
+    const refuse = preparer({ Vacances: { nom } });
+    assert.equal(refuse.familles[0].nomRefuse, nom);
+    assert.equal(refuse.cibles['plage.jpg'][0], 'Vacances');
+  }
+});
+
+test('si la destination est illisible, le fichier reste en place', async (t) => {
+  const bureau = fauxDossier(t, ['photo.jpg', 'pas-un-dossier']);
+  const { fichiers } = await lireDossiers([bureau]);
+  const { deplacements, laisses } = construireApercu({
+    fichiers, regles: creerReglesParDefaut(), emplacements: { images: path.join(bureau, 'pas-un-dossier') },
+  });
+  assert.deepEqual(deplacements, []);
+  assert.equal(laisses.find((f) => f.nom === 'photo.jpg').raison, 'destination-illisible');
+});
+
+test('les réglages sont retenus, et un fichier abîmé ne bloque rien', (t) => {
+  const fichier = path.join(fauxDossier(t), 'profil', 'reglages.json');
+  const depart = { dossiers: { bureau: true, telechargements: true }, ajoutes: [] };
+  assert.deepEqual(lireReglages(fichier), depart);
+  const nouveaux = { dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }] };
+  ecrireReglages(fichier, nouveaux);
+  assert.deepEqual(lireReglages(fichier), nouveaux);
+  for (const abime of ['{"doss', 'null', '{"ajoutes":[null,{"chemin":"relatif"}]}']) {
+    fs.writeFileSync(fichier, abime);
+    assert.deepEqual(lireReglages(fichier), depart);
+  }
+});
+
+test('un dossier inconnu de Windows n’est pas proposé', () => {
+  const reglages = { dossiers: { bureau: true, telechargements: true }, ajoutes: [] };
+  assert.deepEqual(listerDossiers(reglages, { bureau: 'C:\\B' }).map((d) => d.id), ['bureau']);
+});
+
+test('les disques entiers et les dossiers de Windows sont refusés', { skip: !sousWindows }, () => {
+  const env = { SystemRoot: 'C:\\Windows', ProgramFiles: 'C:\\Program Files', APPDATA: 'C:\\Users\\a\\AppData\\Roaming' };
+  const refuser = (chemin) => raisonDeRefuser(chemin, [{ chemin: 'D:\\Photos' }], env);
+  assert.equal(refuser('D:\\'), 'disque-entier');
+  assert.equal(refuser('c:\\windows\\System32'), 'dossier-systeme');
+  assert.equal(refuser('C:\\Program Files'), 'dossier-systeme');
+  assert.equal(refuser('d:\\photos'), 'deja-present');
+  assert.equal(refuser('C:\\Windows perso'), null);
+  assert.equal(refuser('D:\\Photos\\2026'), null);
+});

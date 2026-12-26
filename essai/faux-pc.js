@@ -1,0 +1,46 @@
+// Fabrique un faux PC dans un dossier temporaire, avec des fichiers inventés.
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const CONTENU = {
+  Bureau: [
+    'plage.jpg', 'budget-vacances.xlsx', 'exposé-histoire.pptx', 'lettre-motivation.docx', 'facture-telephone.pdf',
+    'chorale-photo.jpg', 'notes.txt', 'Mon jeu.lnk', 'capture-ecran.png', 'cache.pdf',
+  ],
+  'Téléchargements': [
+    'photo.jpg', 'billets-train.pdf', 'hôtel-réservation.pdf', 'cours-maths.pdf', 'CV_2026.docx', 'facture-electricite.pdf',
+    'chorale-concert.mp4', 'chorale-partition.pdf', 'chanson.mp3', 'installation-lecteur.exe', 'sauvegarde.zip',
+    'cours-histoire.pdf.crdownload', 'maison.blend',
+  ],
+  Images: ['photo.jpg'],
+  Documents: [],
+  'Vidéos': [],
+  Musique: [],
+};
+
+function creerFauxPc() {
+  const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'tribio-essai-'));
+  for (const [dossier, noms] of Object.entries(CONTENU)) {
+    fs.mkdirSync(path.join(racine, dossier));
+    noms.forEach((nom, i) => fs.writeFileSync(path.join(racine, dossier, nom), 'x'.repeat(2000 * (i + 1))));
+  }
+  fs.mkdirSync(path.join(racine, 'Bureau', 'Un dossier'));
+  fs.writeFileSync(path.join(racine, 'Bureau', 'Un dossier', 'au-fond.jpg'), 'x');
+  if (process.platform === 'win32') execFileSync('attrib', ['+h', path.join(racine, 'Bureau', 'cache.pdf')]);
+  return racine;
+}
+
+// Dit à l'application que son Bureau, ses Images... sont ceux du faux PC.
+function installerFauxPc(app) {
+  const racine = creerFauxPc();
+  const cles = {
+    desktop: 'Bureau', downloads: 'Téléchargements', pictures: 'Images', documents: 'Documents', videos: 'Vidéos', music: 'Musique',
+  };
+  for (const [cle, dossier] of Object.entries(cles)) app.setPath(cle, path.join(racine, dossier));
+  app.setPath('userData', path.join(racine, 'Réglages de Tribio'));
+  return racine;
+}
+
+module.exports = { installerFauxPc };

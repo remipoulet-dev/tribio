@@ -1,0 +1,28 @@
+# À chaque proposition de changement, GitHub essaie Tribio sur une vraie machine Windows,
+# avec de faux fichiers. Les captures d'écran sont gardées 14 jours.
+name: Essai sous Windows
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:fenetre
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: captures/
+          retention-days: 14
