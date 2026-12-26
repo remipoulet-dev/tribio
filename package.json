@@ -1,19 +1,62 @@
 {
   "name": "tribio",
   "productName": "Tribio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Range les fichiers selon des règles choisies par l'utilisateur.",
-  "author": "remipoulet-dev",
+  "author": "Rémi Poulet-Denecque",
   "license": "UNLICENSED",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "essai": "electron essai/lancer.js",
+    "essai": "electron . --essai",
     "test": "node --test test/*.test.js",
-    "test:fenetre": "electron essai/verifier.js"
+    "test:fenetre": "electron essai/verifier.js",
+    "installateur": "electron-builder --win --publish never",
+    "test:installateur": "node essai/verifier-installateur.js"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.github.remipoulet-dev.tribio",
+    "productName": "Tribio",
+    "copyright": "Développé par Rémi Poulet-Denecque",
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "fr"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/icone.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Tribio-Setup-${version}.${ext}",
+      "shortcutName": "Tribio",
+      "uninstallDisplayName": "Tribio",
+      "language": "1036",
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

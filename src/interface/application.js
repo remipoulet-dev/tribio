@@ -617,7 +617,7 @@ function groupeApercu(groupe, ouverts) {
       el('button', {
         id: `ranger-${groupe.nom}`,
         type: 'button',
-        className: 'principal',
+        className: 'secondaire',
         disabled: etat.occupe || !groupe.liste.some(estCoche),
         onclick: () => ranger(groupe),
       }, 'Ranger ce dossier')) : null,
@@ -958,20 +958,29 @@ const ETAPES = [
   ],
 ];
 
+// La toute première fois, rien n'est lu avant ce choix.
+const premierChoix = () => el('div', { className: 'grands-choix' },
+  el('button', { id: 'choix-essai', type: 'button', disabled: etat.occupe, onclick: () => demander(() => window.tribio.changerEssai(true)) },
+    el('b', {}, 'Essayer avec de faux fichiers'), el('small', {}, 'Pour découvrir Tribio sans risque. Tes fichiers ne sont ni lus ni touchés.')),
+  el('button', { id: 'choix-vrai', type: 'button', disabled: etat.occupe, onclick: () => demander(async () => { await analyser(); etat.etape = 1; }) },
+    el('b', {}, 'Commencer avec mes fichiers'), el('small', {}, 'Tribio regarde les noms, et rien ne bouge avant ton accord.')));
+
 function ecranGuide() {
   const { etape } = etat;
   const derniere = etape === ETAPES.length - 1;
   const changer = (nouvelle) => { etat.etape = nouvelle; afficher(); window.scrollTo(0, 0); };
+  const aChoisir = etape === 0 && etat.apercu.guide === 'a-voir' && !etat.apercu.essai;
   const finir = () => changerPreference('guide', 'vu').then(() => allerA('accueil'));
   return [
     avertissements(),
     el('section', { className: 'carte guide' },
       ETAPES[etape](),
+      aChoisir ? premierChoix() : null,
       el('div', { className: 'entete' },
         el('small', {}, `Étape ${etape + 1} sur ${ETAPES.length}`),
-        derniere ? null : boutonSimple('Passer', finir, { id: 'guide-passer' }),
+        derniere || aChoisir ? null : boutonSimple('Passer', finir, { id: 'guide-passer' }),
         etape > 0 ? boutonSimple('Retour', () => changer(etape - 1), { id: 'guide-retour' }) : null,
-        el('button', {
+        aChoisir ? null : el('button', {
           id: 'guide-suite', type: 'button', className: 'principal', disabled: etat.occupe, onclick: () => (derniere ? finir() : changer(etape + 1)),
         }, derniere ? 'Commencer' : 'Suivant'))),
   ];
@@ -987,6 +996,11 @@ const ECRANS = {
   options: { nom: 'Options', construire: ecranOptions },
   guide: { nom: 'Guide', construire: ecranGuide, visible: () => false },
 };
+
+const bandeauEssai = () => (etat.apercu.essai ? el('div', { id: 'essai', className: 'carte sous' },
+  el('span', { className: 'nom' }, el('b', {}, 'Essai avec de faux fichiers'), el('small', {}, 'Amuse-toi, tes vrais fichiers ne sont pas touchés.')),
+  boutonSimple('Voir les faux dossiers', () => window.tribio.ouvrirEssai()),
+  boutonSimple("Quitter l'essai", () => demander(() => window.tribio.changerEssai(false)), { id: 'quitter-essai' })) : null);
 
 function afficher() {
   const actif = document.activeElement?.id;
@@ -1005,7 +1019,7 @@ function afficher() {
   document.body.dataset.couleur = etat.apercu?.couleur ?? 'vert';
   ecran.setAttribute('aria-busy', etat.occupe);
   if (etat.apercu) {
-    ecran.replaceChildren(...ECRANS[etat.ecran].construire().filter(Boolean));
+    ecran.replaceChildren(...[bandeauEssai(), ...ECRANS[etat.ecran].construire()].filter(Boolean));
   } else {
     ecran.replaceChildren(
       etat.occupe ? el('h1', {}, 'Tribio regarde tes dossiers') : entete('Analyse impossible', 'Aucun fichier n’a bougé.',
@@ -1019,6 +1033,12 @@ function afficher() {
 }
 
 demander(async () => {
+  const depart = await window.tribio.apercu({}); // les réglages seulement, aucun dossier n'est encore lu
+  if (depart.guide === 'a-voir') {
+    etat.ecran = 'guide';
+    etat.apercu = depart;
+    if (!depart.essai) return;
+    etat.etape = 1; // le premier choix est déjà fait
+  }
   await analyser();
-  if (etat.apercu.guide === 'a-voir') etat.ecran = 'guide';
 });

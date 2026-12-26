@@ -4,7 +4,7 @@ const { app } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { installerFauxPc } = require('./faux-pc');
+const { installerFauxPc } = require('../src/principal/faux-pc');
 
 const racine = installerFauxPc(app);
 const captures = path.join(__dirname, '..', 'captures');
@@ -36,11 +36,15 @@ async function verifier(page) {
     fs.writeFileSync(path.join(captures, nom), (await page.capturePage()).toPNG());
   };
 
-  await attendre(`${pret} && document.getElementById('guide-suite')`);
+  await attendre(`${pret} && document.getElementById('choix-vrai')`);
 
   // Le guide s'ouvre la première fois, et une seule.
+  // Avant le premier choix, aucun dossier n'est lu.
+  assert.equal(await dansLaPage('window.tribio.apercu({}).then((a) => a.deplacements.length + a.laisses.length)'), 0);
   await photographier('guide.png');
-  for (let etape = 0; etape < 3; etape += 1) await dansLaPage("document.getElementById('guide-suite').click()");
+  await dansLaPage("document.getElementById('choix-vrai').click()");
+  await attendre(`${pret} && document.getElementById('mode-auto')`);
+  for (let etape = 0; etape < 2; etape += 1) await dansLaPage("document.getElementById('guide-suite').click()");
   assert.ok((await texte()).includes("C'est toi qui décides"), await texte());
   await dansLaPage("document.getElementById('guide-suite').click()");
   await attendre(`${pret} && document.getElementById('analyser')`);

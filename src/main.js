@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, nativeTheme } = require('electron');
 const path = require('node:path');
 const { brancherActions, estOccupe } = require('./principal/actions');
+const { installerFauxPc } = require('./principal/faux-pc');
 
 const PAGE = path.join(__dirname, 'interface', 'index.html');
 
@@ -9,6 +10,9 @@ const PAGE = path.join(__dirname, 'interface', 'index.html');
 // Sans cela, Electron télécharge par exemple un dictionnaire d'orthographe.
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
 app.commandLine.appendSwitch('no-proxy-server');
+
+// « Tribio.exe --essai » : tout se passe dans un faux PC. À faire avant de lire les réglages.
+const dossierEssai = process.argv.includes('--essai') ? installerFauxPc(app) : null;
 
 function ouvrirFenetre() {
   const fenetre = new BrowserWindow({
@@ -50,8 +54,9 @@ if (app.requestSingleInstanceLock()) {
     fenetre?.focus();
   });
   app.whenReady().then(() => {
+    app.setAppUserModelId('com.github.remipoulet-dev.tribio'); // le même que dans package.json
     Menu.setApplicationMenu(null);
-    brancherActions(PAGE);
+    brancherActions(PAGE, dossierEssai);
     ouvrirFenetre();
   });
 } else {

@@ -242,6 +242,8 @@ section.groupe > h2, section.groupe > small { padding: 0 8px; }
 .sans-menu { grid-template-columns: 1fr; }
 .sans-menu .cote { display: none; }
 .sans-menu main { align-items: center; justify-content: center; border-left: 0; }
+#essai { margin: 0; border-color: var(--dossier-dos); }
+.sans-menu #essai { width: 100%; max-width: 520px; }
 section.guide { width: 100%; max-width: 520px; padding: 28px; gap: 16px; border-radius: 8px; }
 .guide .entete > small { flex: 1; }
 
