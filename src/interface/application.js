@@ -319,13 +319,13 @@ function parDestination(deplacements) {
     const parties = nom.split(' > ');
     const dans = parties.slice(regle.parDate ? 0 : 1, -1).join(' > ');
     const mots = [...new Set(liste.map((d) => d.regle.valeur).filter((mot) => mot !== null))].slice(0, 3).join(', ');
-    const raisons = { mot: `Ta règle : ${mots}`, famille: regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`, type: `Type : ${regle.valeur}` };
+    const raisons = { mot: `Ta règle : ${mots}`, famille: (regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`) + (liste.some((d) => d.regle.anneeProbable) ? ', année à vérifier' : ''), type: `Type : ${regle.valeur}` };
     return {
       nom, liste, cle: regle.famille ?? nom, famille: regle.famille, court: parties.at(-1), dans: regle.famille ? dans : '', raison: raisons[regle.par], par: regle.par,
     };
   }).sort((a, b) => {
     const [ensembleA, ensembleB] = [ensemble(a.liste[0]), ensemble(b.liste[0])];
-    return tailles.get(ensembleB) - tailles.get(ensembleA) || ensembleA.localeCompare(ensembleB) || b.liste.length - a.liste.length;
+    return tailles.get(ensembleB) - tailles.get(ensembleA) || ensembleA.localeCompare(ensembleB) || a.nom.localeCompare(b.nom, 'fr');
   });
 }
 

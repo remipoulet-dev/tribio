@@ -10,7 +10,7 @@
 | 4 | Rangement réel, historique et annulation | Faite |
 | 5 | Écrans Règles et Options | Faite |
 | 6 | Guide, thèmes et icône | Faite |
-| 7 | Installateur, essayé sur un autre PC | En cours |
+| 7 | Installateur, essayé sur un autre PC | Faite, reste à essayer sur un autre PC |
 
 ## Étape 1 (26 décembre 2026)
 
@@ -123,7 +123,7 @@
 
 - L'étape 7, ci-dessous.
 
-## Étape 7 (en cours)
+## Étape 7
 
 **Fait**
 
@@ -144,15 +144,15 @@
 
 ## Tri plus malin (version 0.8.0)
 
-Premier retour sur un vrai PC : des cours allaient dans un dossier au nom de l'élève, et beaucoup de documents restaient en vrac.
+Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scolaire avant la matière. Premier retour sur un vrai PC : des cours allaient dans un dossier au nom de l'élève, et beaucoup de documents restaient en vrac.
 
 **Fait**
 
-- Cours reconnus et rangés par matière : « Documents > Cours > Anglais ». Un sous-dossier demande au moins 2 fichiers.
+- Cours reconnus et rangés par année scolaire, puis par matière : « Documents > Cours > 2024-2025 > Anglais ». Une matière demande au moins 2 fichiers. Sans date fiable : « Cours > Anglais ».
 - Nouveaux sujets : papiers administratifs (contrats, attestations, identité), travail, modes d'emploi, documents scannés.
 - Un nom de personne ne fait plus de dossier : prénoms courants, nom du compte Windows, et nom de famille qui suit un prénom.
 - Un mot à double sens (« histoire », « réseau ») ne compte qu'avec un indice : un autre mot, beaucoup de cours, ou un cours daté des mêmes jours.
-- Date lue dans le nom, sinon celle du fichier. Beaucoup de fichiers sur plusieurs années : un sous-dossier par année scolaire (cours) ou par année. Photos sans sujet : par année, puis par mois à partir de 20.
+- Date lue dans le nom, sinon celle du fichier. Si l'année vient de la date du fichier, l'aperçu dit « année à vérifier ». Papiers de la banque, du travail et des impôts : un sous-dossier par année quand il y en a beaucoup. Photos sans sujet : par année, puis par mois à partir de 20.
 
 **À savoir**
 

@@ -34,3 +34,13 @@ test('les fichiers disparus sont oubliés, pas ceux des dossiers non lus', () =>
   });
   assert.deepEqual(fichiers.map((f) => f.source), [ailleurs]);
 });
+
+test('décocher les fichiers en vrac d’un dossier ne refuse pas ses sous-dossiers', () => {
+  const [vrac, anglais] = [deplacement('cours.pdf', 'Cours'), deplacement('anglais.pdf', 'Cours\\Anglais')];
+  const familles = [{ id: 'Cours', active: true }, { id: 'Cours\\Anglais', active: true }];
+  const refusees = (laisses) => noterRefus({
+    refus: { fichiers: [], familles: [] }, laisses, apercu: { familles, deplacements: [vrac, anglais] }, fichiers: [],
+  }).familles;
+  assert.deepEqual(refusees([vrac]), []);
+  assert.deepEqual(refusees([vrac, anglais]), ['Cours', 'Cours\\Anglais']);
+});

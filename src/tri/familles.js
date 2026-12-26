@@ -126,10 +126,20 @@ function lireSujet(candidat, theme, sujetConnu) {
 
 const identifiant = ({ nom, parent }) => (parent === null ? nom : `${parent}\\${nom}`);
 
+// Sépare les membres d'une famille en sous-dossiers de sujet : « Cours > Anglais ».
+function decouperParSujet(famille, sujets) {
+  const { base, prefixe } = famille;
+  const groupes = Map.groupBy(famille.membres, (m) => (sujets.includes(m.sousDossier) ? m.sousDossier : null));
+  return [
+    { ...famille, membres: groupes.get(null) ?? [] },
+    ...sujets.filter((nom) => groupes.has(nom)).map((nom) => ({ nom, parent: identifiant(famille), base, prefixe, membres: groupes.get(nom) })),
+  ];
+}
+
 // Sépare les membres d'une famille en sous-dossiers de date. Ceux qui sont seuls à leur date restent dans la famille.
-function decouperParDate(famille, nommer) {
+function decouperParDate(famille, nommer, minimum = FICHIERS_MINIMUM_PAR_DATE) {
   const groupes = [...Map.groupBy(famille.membres.filter((m) => m.candidat.date !== null), (m) => nommer(m.candidat.date))]
-    .filter(([, membres]) => membres.length >= FICHIERS_MINIMUM_PAR_DATE)
+    .filter(([, membres]) => membres.length >= minimum)
     .sort(([a], [b]) => a.localeCompare(b));
   const places = new Set(groupes.flatMap(([, membres]) => membres));
   const { base, prefixe } = famille;
@@ -139,10 +149,10 @@ function decouperParDate(famille, nommer) {
   ];
 }
 
-// « Cours > Anglais > 2024-2025 », seulement s'il y a beaucoup de fichiers et plusieurs années.
-function decouperParAnnee(famille, sorte) {
+// « Banque > 2025 », seulement s'il y a beaucoup de fichiers et plusieurs années.
+function decouperParAnnee(famille) {
   if (famille.membres.length < FICHIERS_POUR_DATER) return [famille];
-  const decoupee = decouperParDate(famille, sorte === 'scolaire' ? anneeScolaire : (date) => String(date.getFullYear()));
+  const decoupee = decouperParDate(famille, (date) => String(date.getFullYear()));
   return decoupee.length > 2 ? decoupee : [famille];
 }
 
@@ -183,12 +193,11 @@ function proposerParTheme(candidats) {
   return [...parTheme].filter(([, membres]) => membres.length >= FICHIERS_MINIMUM_THEME).flatMap(([theme, membres]) => {
     const base = choisirBase(membres.map((m) => m.candidat));
     const groupes = Map.groupBy(membres, (m) => m.sousDossier);
-    const sousDossiers = (theme.sousDossiers ?? [])
-      .filter((s) => (groupes.get(s.nom)?.length ?? 0) >= FICHIERS_MINIMUM_SOUS_DOSSIER)
-      .map((s) => ({ nom: s.nom, parent: theme.nom, base, membres: groupes.get(s.nom) }));
-    const places = new Set(sousDossiers.flatMap((s) => s.membres));
-    return [{ nom: theme.nom, parent: null, base, membres: membres.filter((m) => !places.has(m)) }, ...sousDossiers]
-      .flatMap((famille) => (theme.parAnnee ? decouperParAnnee(famille, theme.parAnnee) : [famille]));
+    const matieres = (theme.sousDossiers ?? []).filter((s) => (groupes.get(s.nom)?.length ?? 0) >= FICHIERS_MINIMUM_SOUS_DOSSIER).map((s) => s.nom);
+    const famille = { nom: theme.nom, parent: null, base, membres };
+    // Les cours : l'année scolaire d'abord, puis la matière. Sans date, directement la matière.
+    if (theme.anneeScolaireDAbord) return decouperParDate(famille, anneeScolaire, 1).flatMap((f) => decouperParSujet(f, matieres));
+    return decouperParSujet(famille, matieres).flatMap((f) => (theme.parAnnee ? decouperParAnnee(f) : [f]));
   });
 }
 
@@ -219,10 +228,11 @@ function proposerParMotCommun(candidats, dejaPris, personnes) {
 }
 
 /**
- * Renvoie une liste de propositions : [{ id, nom, parent, base, prefixe, parDate, membres: [{ fichier, mot }] }]
+ * Renvoie une liste de propositions : [{ id, nom, parent, base, prefixe, parDate, membres: [{ fichier, mot, dateSure }] }]
  * « parent » : l'identifiant du dossier qui contient ce sous-dossier, ou null. Ce dossier est aussi dans la liste,
  *   même quand tous ses fichiers vont dans des sous-dossiers.
  * « mot » : ce qui a fait reconnaître le fichier, ou null s'il n'y a que sa date.
+ * « dateSure » : la date est écrite dans le nom. Sinon c'est celle du fichier, peut-être celle d'un téléchargement.
  * « prefixe » : le sous-dossier choisi par l'utilisateur pour ce type, où ranger les photos par année.
  * « parDate » : ce dossier est une année ou un mois.
  */
@@ -245,7 +255,10 @@ function proposerFamilles({ fichiers, regles, dossiers, nomsDuCompte = [], maint
     });
   }
   const dates = daterFichiers(candidats.map((c) => c.fichier), maintenant);
-  for (const candidat of candidats) candidat.date = dates.get(candidat.fichier);
+  for (const candidat of candidats) {
+    const { date, sure } = dates.get(candidat.fichier);
+    Object.assign(candidat, { date, dateSure: sure });
+  }
 
   const parTheme = proposerParTheme(candidats);
   const dejaPris = parTheme.flatMap((f) => f.membres.map((m) => m.candidat));
@@ -258,11 +271,15 @@ function proposerFamilles({ fichiers, regles, dossiers, nomsDuCompte = [], maint
     const id = identifiant({ nom, parent });
     const dossierFinal = base && dossierDeDestination({ base, sousDossier: chemin.join(prefixe, id) }, dossiers);
     if (!dossierFinal) return [];
-    const aSaPlace = membres.length > 0 && membres.every((m) => memeDossier(m.candidat.fichier.dossier, dossierFinal));
-    if (aSaPlace) return [];
-    return [{ id, nom, parent, base, prefixe, parDate, membres: membres.map(({ candidat, mot }) => ({ fichier: candidat.fichier, mot })) }];
+    return [{
+      id, nom, parent, base, prefixe, parDate,
+      membres: membres.map(({ candidat, mot }) => ({ fichier: candidat.fichier, mot, dateSure: candidat.dateSure })),
+      utile: membres.some((m) => !memeDossier(m.candidat.fichier.dossier, dossierFinal)),
+    }];
   });
-  return propositions.filter((p) => p.membres.length > 0 || propositions.some((autre) => autre.parent === p.id));
+  // Un dossier déjà rangé n'est plus proposé, mais on le garde s'il contient des sous-dossiers à proposer.
+  const aProposer = (p) => p.utile || propositions.some((autre) => autre.parent === p.id && aProposer(autre));
+  return propositions.filter(aProposer).map(({ utile: _, ...proposition }) => proposition);
 }
 
 module.exports = { proposerFamilles, aDuSens, estNombre };

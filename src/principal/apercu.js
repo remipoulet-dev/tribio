@@ -60,8 +60,11 @@ function construireApercu({ fichiers, regles, emplacements, choix = {}, suppress
     const { id, base, prefixe, parDate } = gardee.at(-1);
     const sansDate = gardee.filter((f) => !f.parDate);
     dossierSansDate.set(id, sansDate.length > 0 ? enChemin(sansDate) : prefixe);
-    for (const { fichier, mot } of famille.membres) {
-      acceptees.set(win32.join(fichier.dossier, fichier.nom), { id, mot, parDate, destination: { base, sousDossier: enChemin(gardee) } });
+    const datee = gardee.some((f) => f.parDate);
+    for (const { fichier, mot, dateSure } of famille.membres) {
+      acceptees.set(win32.join(fichier.dossier, fichier.nom), {
+        id, mot, parDate, anneeProbable: datee && !dateSure, destination: { base, sousDossier: enChemin(gardee) },
+      });
     }
   }
 
