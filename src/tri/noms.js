@@ -54,5 +54,5 @@ function nomLibre(nom, nomsPris) {
 }
 
 module.exports = {
-  extensionDe, memeNom, memeDossier, decouper, simplifier, contientMot, nomLibre,
+  extensionDe, memeNom, memeDossier, decouper, simplifier, enMots, contientMot, nomLibre,
 };

@@ -17,7 +17,7 @@ function ouvrirFenetre() {
     minWidth: 720,
     minHeight: 520,
     title: 'Tribio',
-    backgroundColor: '#0f0e17',
+    backgroundColor: '#202020',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
