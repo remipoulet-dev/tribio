@@ -1,13 +1,13 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 3 faite, en attente d'accord.
+**Où on en est :** étape 4 faite, en attente d'accord.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Projet, dépôt et fenêtre vide qui s'ouvre | Faite |
 | 2 | Moteur de tri avec tests, sans rien déplacer | Faite |
-| 3 | Choix des dossiers et aperçu | Faite, en attente d'accord |
-| 4 | Rangement réel, historique et annulation | À faire |
+| 3 | Choix des dossiers et aperçu | Faite |
+| 4 | Rangement réel, historique et annulation | Faite, en attente d'accord |
 | 5 | Écrans Règles et Options | À faire |
 | 6 | Guide, thèmes et icône | À faire |
 | 7 | Installateur, essayé sur un autre PC | À faire |
@@ -62,12 +62,24 @@
 - `npm run essai` ouvre Tribio avec un faux PC, sans lire les vrais fichiers.
 - GitHub essaie Tribio sur une machine Windows à chaque proposition de changement (`.github/workflows/essai-windows.yml`).
 
-**Pas encore là**
+## Étape 4 (26 décembre 2026)
 
-- Rien n'est déplacé : le bouton Ranger est grisé jusqu'à l'étape 4.
+**Fait**
+
+- Bouton Ranger : déplace exactement ce qui est coché dans l'aperçu, sans jamais remplacer un fichier existant.
+- Restent en place et sont signalés : les fichiers ouverts, bloqués, disparus ou modifiés depuis l'analyse.
+- Historique : chaque déplacement est noté avant d'avoir lieu. On peut annuler un fichier ou tout un rangement, même après avoir fermé Tribio ou après une coupure de courant.
+- « À supprimer ? » : copies exactes, installateurs de plus de 3 mois, fichiers de plus de 500 Mo inchangés depuis un an. Rien n'est coché d'avance, et ce qui est coché va à la Corbeille de Windows.
+- Un seul Tribio peut être ouvert à la fois, et il ne se ferme pas au milieu d'un rangement.
+
+**À savoir**
+
+- Pour trouver les copies exactes, Tribio compare le contenu des fichiers de même taille, sur le PC. Il ne lit pas ceux gardés seulement en ligne (OneDrive), ni ceux de plus de 500 Mo.
+- Un fichier mis à la Corbeille se récupère depuis la Corbeille, pas depuis l'Historique.
+- Annuler laisse en place les dossiers créés, même vides.
 
 **À prévoir**
 
-- Étape 4 : repérer les fichiers ouverts ou bloqués au moment du rangement.
-- Étape 5 : l'écran Règles, pour le mode personnalisé.
+- Le nouveau design, plus fin, quand la maquette sera validée.
+- Étape 5 : les écrans Règles et Options.
 - Étape 6 : thème clair, guide et icône, d'après la maquette.

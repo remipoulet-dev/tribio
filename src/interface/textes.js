@@ -45,6 +45,38 @@ const RAISONS = {
 
 export const raisonLisible = (raison) => RAISONS[raison];
 
+const ECHECS = {
+  'ouvert': 'ouvert dans un autre programme, ferme-le puis réessaie',
+  'interdit': 'Windows refuse de le déplacer',
+  'nom-pris': 'un fichier du même nom vient d’arriver dans le dossier, relance l’analyse',
+  'disparu': "il n'est plus à sa place",
+  'modifie': "il a changé depuis l'analyse, relance-la",
+  'disque-plein': 'le disque de destination est plein',
+  'destination-illisible': "le dossier n'est pas accessible",
+  'copie': "il a été copié, mais l'original n'a pas pu être retiré",
+  'corbeille-impossible': "la Corbeille n'est pas disponible pour lui",
+  'echec': "Windows n'a pas réussi à le déplacer",
+};
+export const echecLisible = (raison) => ECHECS[raison];
+
+function duree(jours) {
+  if (jours >= 730) return `${Math.floor(jours / 365)} ans`;
+  return jours >= 365 ? '1 an' : `${Math.floor(jours / 30)} mois`;
+}
+
+export function pourquoiSupprimer({ raison, original, jours }) {
+  if (raison === 'copie') return `Copie exacte de ${original}`;
+  if (raison === 'installateur') return `Installateur ou programme, là depuis ${duree(jours)}`;
+  return `Gros fichier, pas modifié depuis ${duree(jours)}`;
+}
+
+export const dateLisible = (iso) => {
+  const texte = new Date(iso).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return texte[0].toUpperCase() + texte.slice(1);
+};
+
+export const nomDuDossier = (chemin) => chemin.split(/[\\/]/).at(-2);
+
 export const REFUS = {
   'deja-present': 'Ce dossier est déjà dans la liste.',
   'disque-entier': "Choisis un dossier précis plutôt qu'un disque entier.",

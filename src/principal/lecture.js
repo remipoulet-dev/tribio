@@ -1,4 +1,4 @@
-// Lit le contenu des dossiers à ranger. Lecture seule : aucun fichier n'est ouvert ni modifié,
+// Lit la liste des fichiers des dossiers à ranger. Lecture seule : rien n'est ouvert ni modifié,
 // et les sous-dossiers ne sont pas fouillés.
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -6,7 +6,7 @@ const { lireAttributsWindows } = require('./attributs-windows');
 
 // Ailleurs que sous Windows (essais), seuls les noms commençant par un point sont cachés,
 // et le moteur les reconnaît déjà.
-const NORMAL = { estCache: false, estSysteme: false };
+const NORMAL = { estCache: false, estSysteme: false, estEnLigne: false };
 
 async function decrire(dossier, element, attributs) {
   const fichier = {
@@ -18,8 +18,8 @@ async function decrire(dossier, element, attributs) {
   };
   if (!element.isFile()) return fichier;
   try {
-    const { size, mtimeMs } = await fs.stat(path.join(dossier, element.name));
-    return { ...fichier, taille: size, modifieLe: mtimeMs };
+    const { size, mtimeMs, birthtimeMs } = await fs.stat(path.join(dossier, element.name));
+    return { ...fichier, taille: size, modifieLe: mtimeMs, creeLe: birthtimeMs };
   } catch {
     return null; // le fichier a disparu entre-temps
   }

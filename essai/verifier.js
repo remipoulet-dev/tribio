@@ -1,5 +1,5 @@
 // « npm run test:fenetre » : ouvre Tribio avec un faux PC, clique, vérifie l'affichage
-// et s'assure qu'aucun fichier n'a bougé. Enregistre des images dans « captures ».
+// s'assure que rien ne bouge avant la validation, puis range et annule tout. Enregistre des images dans « captures ».
 const { app } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,11 +8,14 @@ const { installerFauxPc } = require('./faux-pc');
 
 const racine = installerFauxPc(app);
 const captures = path.join(__dirname, '..', 'captures');
-const contenu = () => fs.readdirSync(racine, { recursive: true })
-  .filter((nom) => !nom.startsWith('Réglages de Tribio')).sort();
+// Tous les fichiers du faux PC avec leur contenu, sans les dossiers.
+const contenu = () => Object.fromEntries(fs.readdirSync(racine, { recursive: true })
+  .filter((nom) => !nom.startsWith('Réglages de Tribio') && fs.statSync(path.join(racine, nom)).isFile())
+  .sort()
+  .map((nom) => [nom.replaceAll('\\', '/'), fs.readFileSync(path.join(racine, nom), 'utf8')]));
 const avant = contenu();
 // Sous Windows, « cache.pdf » est un fichier caché : il ne doit pas être proposé.
-const total = process.platform === 'win32' ? 19 : 20;
+const total = process.platform === 'win32' ? 21 : 22;
 
 const pause = (ms) => new Promise((suite) => { setTimeout(suite, ms); });
 
@@ -91,7 +94,45 @@ async function verifier(page) {
   assert.equal(reglages.dossiers.bureau, false);
   assert.equal(reglages.mode, 'perso');
 
-  assert.deepEqual(contenu(), avant, 'Des fichiers ont bougé');
+  assert.deepEqual(contenu(), avant, 'Des fichiers ont bougé avant la validation');
+
+  // Ranger pour de vrai, sur le faux PC.
+  await dansLaPage("document.getElementById('dossier-bureau').click()");
+  await attendre(`${pret} && !document.getElementById('ecran').textContent.includes('Pas surveillé')`);
+  await dansLaPage("document.getElementById('analyser').click()");
+  await attendre(`${pret} && document.getElementById('compte')`);
+  const suppressions = await texte();
+  assert.ok(suppressions.includes('Copie exacte de photo.jpg'), suppressions);
+  if (process.platform === 'win32') {
+    // Ailleurs, on ne peut pas donner une ancienne date d'arrivée à un fichier.
+    assert.ok(suppressions.includes('Installateur ou programme, là depuis 6 mois'), suppressions);
+    await dansLaPage("document.querySelector('[id^=\"jeter-\"][id$=\"photo - Copie.jpg\"]').click()");
+  }
+  await dansLaPage("document.getElementById('ranger').click()");
+  await attendre(`${pret} && document.getElementById('bilan')`);
+  // Un fichier est resté décoché depuis le début de l'essai.
+  const jetes = process.platform === 'win32' ? 1 : 0;
+  const bilan = await dansLaPage("document.getElementById('bilan').textContent");
+  assert.ok(bilan.includes(`${total - 1 - jetes} fichiers rangés`), bilan);
+  assert.ok(!bilan.includes('en place'), bilan);
+  await photographier('bilan.png');
+
+  const apres = contenu();
+  assert.equal(Object.keys(apres).length, Object.keys(avant).length - jetes);
+  assert.equal(apres['Images/photo.jpg'], avant['Images/photo.jpg'], 'Un fichier a été écrasé');
+  assert.equal(apres['Images/photo (1).jpg'], avant['Téléchargements/photo.jpg']);
+  assert.ok('Documents/Factures/facture-telephone.pdf' in apres);
+  assert.ok('Bureau/Mon jeu.lnk' in apres && 'Bureau/Un dossier/au-fond.jpg' in apres);
+  if (jetes) assert.ok(!('Téléchargements/photo - Copie.jpg' in apres));
+
+  // Tout annuler depuis l'historique.
+  await dansLaPage("document.getElementById('menu-historique').click()");
+  await photographier('historique.png');
+  await dansLaPage("document.querySelector('[id^=\"annuler-\"]').click()");
+  await attendre(`${pret} && document.getElementById('bilan')`);
+  const attendu = { ...avant };
+  if (jetes) delete attendu['Téléchargements/photo - Copie.jpg'];
+  assert.deepEqual(contenu(), attendu, "L'annulation n'a pas tout remis en place");
 }
 
 app.on('web-contents-created', (_evenement, page) => {
