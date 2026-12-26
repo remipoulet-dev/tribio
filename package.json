@@ -1,0 +1,16 @@
+{
+  "name": "tribio",
+  "productName": "Tribio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Range les fichiers selon des règles choisies par l'utilisateur.",
+  "author": "remipoulet-dev",
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

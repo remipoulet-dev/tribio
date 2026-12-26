@@ -1,0 +1,16 @@
+# Dépendances téléchargées par npm (recréées avec « npm install »)
+node_modules/
+
+# Résultats de fabrication (installateur, étape 7)
+dist/
+
+# Secrets : ne doivent jamais aller dans Git
+.env
+.env.*
+*.pem
+*.key
+
+# Fichiers créés par Windows et les journaux
+Thumbs.db
+desktop.ini
+*.log
