@@ -1059,7 +1059,7 @@ demander(async () => {
 // À part des écrans, pour ne pas déranger ce qui est en train d'être fait.
 function annoncerVersion(version) {
   if (version === null) return;
-  const aide = el('small', {}, "Sinon, elle s'installera à la fermeture.");
+  const aide = el('small', {}, "Sinon, il s'installera à la fermeture.");
   document.getElementById('mise-a-jour').replaceChildren(
     el('b', {}, `Tribio ${version} est prêt`),
     el('button', {
