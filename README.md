@@ -2,7 +2,7 @@
 
 Application Windows qui range les fichiers du Bureau et des Téléchargements selon vos règles, avec aperçu et annulation.
 
-Pour l'instant, Tribio ouvre seulement une fenêtre vide. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
+Pour l'instant, Tribio ouvre seulement une fenêtre vide. Le moteur de tri existe, mais il n'est pas encore relié à la fenêtre. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
 
 ## Ouvrir Tribio sur un PC Windows
 
