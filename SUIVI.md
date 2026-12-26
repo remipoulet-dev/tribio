@@ -18,11 +18,12 @@
 
 - Cahier des charges, règles de travail et suivi écrits dans le dépôt.
 - Application Electron minimale : une fenêtre « Tribio », sans aucun accès aux fichiers.
-- Correcteur orthographique d'Electron désactivé, car il essayait de télécharger un dictionnaire sur Internet.
+- Accès au réseau coupé pour toute l'application : Electron essayait de télécharger un dictionnaire d'orthographe sur Internet.
 
 **Vérifié sous Linux**
 
 - La fenêtre s'ouvre, affiche son texte et se ferme correctement.
+- Aucune connexion ne part vers Internet, même au premier lancement.
 - `contextIsolation` est activé et `nodeIntegration` désactivé.
 
 **Pas encore vérifié**
