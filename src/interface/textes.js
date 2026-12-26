@@ -17,9 +17,20 @@ export const BASES = {
   telechargements: 'Téléchargements',
 };
 
+// Comme dans l'Explorateur : « Documents > Factures ».
 export const nomDestination = ({ base, sousDossier }) => (
-  sousDossier ? `${BASES[base]}/${sousDossier.replaceAll('\\', '/')}` : BASES[base]
+  sousDossier ? `${BASES[base]} > ${sousDossier.replaceAll('\\', ' > ')}` : BASES[base]
 );
+
+// Ce qu'on trouve dans chaque type, avec des mots de tous les jours.
+export const EXEMPLES = {
+  Images: 'Photos, dessins et images reçues',
+  Documents: 'PDF, Word, Excel, PowerPoint et textes',
+  'Vidéos': 'Films et vidéos du téléphone',
+  Musique: 'Chansons et enregistrements',
+  Installateurs: 'Programmes à installer',
+  Archives: 'Fichiers ZIP et dossiers compressés',
+};
 
 export const enListe = (noms) => new Intl.ListFormat('fr').format(noms);
 
@@ -32,6 +43,7 @@ const RAISONS = {
   'exception': 'Dans tes exceptions',
   'type-inconnu': 'Type inconnu',
   'type-bloque': 'Ta règle : ne pas bouger',
+  'refuse': 'Tu as choisi de le laisser',
   'deja-range': 'Déjà au bon endroit',
   'destination-invalide': 'Dossier de destination introuvable',
   'destination-illisible': 'Dossier de destination illisible',
@@ -86,6 +98,6 @@ export const REFUS = {
 export function pourquoi({ nom, nomFinal, regle, type }) {
   if (nom !== nomFinal) return `Ce nom existe déjà : deviendra « ${nomFinal} »`;
   if (regle.par === 'mot') return `Contient le mot « ${regle.valeur} »`;
-  if (regle.par === 'famille') return `Famille, grâce au mot « ${regle.valeur} »`;
+  if (regle.par === 'famille') return `Va avec les autres « ${regle.valeur} »`;
   return `Type : ${type}`;
 }

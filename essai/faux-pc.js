@@ -1,4 +1,5 @@
 // Fabrique un faux PC dans un dossier temporaire, avec des fichiers inventés.
+const { nativeImage } = require('electron');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,6 +21,21 @@ const CONTENU = {
   Musique: [],
 };
 
+// De vraies petites photos, toutes différentes : un ciel, un soleil et une mer inventés.
+function fausseImage(numero, png) {
+  const cote = 120;
+  const pixels = Buffer.alloc(cote * cote * 4, 255);
+  const teinte = (numero * 47) % 200;
+  for (let i = 0; i < cote * cote; i += 1) {
+    const x = i % cote;
+    const y = Math.floor(i / cote);
+    const soleil = (x - 80) ** 2 + (y - 35) ** 2 < 300;
+    pixels.set(soleil ? [90, 210, 255] : y > 75 ? [160, 120, teinte] : [255 - y, 200 - teinte / 2, teinte], i * 4); // bleu, vert, rouge
+  }
+  const image = nativeImage.createFromBitmap(pixels, { width: cote, height: cote });
+  return png ? image.toPNG() : image.toJPEG(80);
+}
+
 // Fait croire que le fichier est là depuis 200 jours.
 function vieillir(fichier) {
   const date = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000);
@@ -35,7 +51,11 @@ function creerFauxPc() {
   const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'tribio-essai-'));
   for (const [dossier, noms] of Object.entries(CONTENU)) {
     fs.mkdirSync(path.join(racine, dossier));
-    noms.forEach((nom, i) => fs.writeFileSync(path.join(racine, dossier, nom), `${dossier} ${nom} `.repeat(100 * (i + 1))));
+    noms.forEach((nom, i) => {
+      const image = /\.(jpg|png)$/.exec(nom);
+      fs.writeFileSync(path.join(racine, dossier, nom), image
+        ? fausseImage(dossier.length + i, image[1] === 'png') : `${dossier} ${nom} `.repeat(100 * (i + 1)));
+    });
   }
   const telechargements = path.join(racine, 'Téléchargements');
   fs.copyFileSync(path.join(telechargements, 'photo.jpg'), path.join(telechargements, 'photo - Copie.jpg'));

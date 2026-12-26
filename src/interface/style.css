@@ -1,26 +1,29 @@
 /* Dans l'esprit de l'Explorateur et des Paramètres de Windows 11 :
    gris neutres, petites lignes, un seul accent. */
 :root {
-  color-scheme: dark;
-  --fond: #202020;
-  --page: #272727;
-  --carte: #2d2d2d;
-  --carte2: #353535;
-  --survol: #ffffff0f;
-  --choisi: #ffffff17;
-  --texte: #ffffff;
-  --discret: #c0c0c0;
-  --trait: #3a3a3a;
-  --bord: #9a9a9a;
-  --accent: #c4d95f;
-  --accent-survol: #b4c856;
-  --sur-accent: #1b1b1b;
+  /* Tribio choisit entre clair et sombre : light-dark(clair, sombre). */
+  color-scheme: light dark;
+  --fond: light-dark(#f3f3f3, #202020);
+  --page: light-dark(#f9f9f9, #272727);
+  --carte: light-dark(#ffffff, #2d2d2d);
+  --carte2: light-dark(#f0f0f0, #353535);
+  --survol: light-dark(#0000000a, #ffffff0f);
+  --choisi: light-dark(#00000012, #ffffff17);
+  --texte: light-dark(#1b1b1b, #ffffff);
+  --discret: light-dark(#5c5c5c, #c0c0c0);
+  --trait: light-dark(#e3e3e3, #3a3a3a);
+  --bord: light-dark(#767676, #9a9a9a);
+  --vert: light-dark(#556b00, #c4d95f);
+  --bleu: light-dark(#005fb8, #60cdff);
+  --orange: light-dark(#a34700, #f7a663);
+  --sur-accent: light-dark(#ffffff, #1b1b1b);
   --dossier: #ffd667;
   --dossier-dos: #e0a92e;
 }
 
-body[data-couleur="bleu"] { --accent: #60cdff; --accent-survol: #55b7e4; }
-body[data-couleur="orange"] { --accent: #f7a663; --accent-survol: #e09455; }
+body { --accent: var(--vert); --accent-survol: color-mix(in srgb, var(--accent) 88%, #000); }
+body[data-couleur="bleu"] { --accent: var(--bleu); }
+body[data-couleur="orange"] { --accent: var(--orange); }
 
 /* Une couleur par sorte de fichier : icônes et barre de place. */
 .ton-images { --ton: #1f86c0; }
@@ -162,13 +165,20 @@ label.rangee { cursor: pointer; }
 .barre { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; }
 .barre span { flex: 1 1 8px; background: var(--ton); }
 
+.miniature { flex: none; display: grid; place-items: center; width: 40px; height: 40px; }
+.miniature img { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; }
+.rangee .miniature, .rangee .miniature img { width: 28px; height: 28px; }
+.ranges { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ranges li { display: flex; align-items: center; gap: 8px; }
+
 /* Aperçu et historique */
 /* content-visibility : une très longue liste reste rapide, seules les lignes visibles sont dessinées. */
 .groupe { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 8px; border-bottom: 1px solid var(--trait); cursor: pointer; }
 .groupe small { margin-left: auto; }
-.fichier { display: grid; grid-template-columns: 18px 16px minmax(0, 1.25fr) 120px minmax(0, 1.2fr) 66px; gap: 10px; align-items: center; min-height: 32px; padding: 3px 8px; border-radius: 4px; font-size: 12px; color: var(--discret); content-visibility: auto; contain-intrinsic-size: auto 32px; }
+.fichier { display: grid; grid-template-columns: 18px 40px minmax(0, 1.25fr) 120px minmax(0, 1.2fr) 66px; gap: 10px; align-items: center; min-height: 32px; padding: 3px 8px; border-radius: 4px; font-size: 12px; color: var(--discret); content-visibility: auto; contain-intrinsic-size: auto 32px; }
 .fichier:hover { background: var(--survol); }
 label.fichier { cursor: pointer; }
+.fichier > .page, .fichier > .icone { justify-self: center; }
 .fichier b { font-size: 14px; font-weight: 400; color: var(--texte); overflow-wrap: anywhere; }
 .fichier:has(.coche:not(:checked)) b { color: var(--discret); }
 
@@ -187,14 +197,33 @@ label.fichier { cursor: pointer; }
 .grands-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .grands-choix button { display: grid; gap: 2px; padding: 11px 13px; border: 1px solid var(--trait); border-radius: 4px; background: var(--carte2); text-align: left; }
 .grands-choix button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.couleurs { display: flex; flex-wrap: wrap; gap: 8px; }
-.couleurs button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 4px; background: var(--carte2); }
-.couleurs button::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--pastille); }
-.couleurs button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-#couleur-vert { --pastille: #c4d95f; }
-#couleur-bleu { --pastille: #60cdff; }
-#couleur-orange { --pastille: #f7a663; }
+.pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
+.pastilles button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 4px; background: var(--carte2); }
+.pastilles button::before { content: ""; width: 14px; height: 14px; border: 1px solid var(--pastille-bord, transparent); border-radius: 50%; background: var(--pastille); }
+.pastilles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#couleur-vert { --pastille: var(--vert); }
+#couleur-bleu { --pastille: var(--bleu); }
+#couleur-orange { --pastille: var(--orange); }
+#theme-sombre { --pastille: #202020; --pastille-bord: var(--bord); }
+#theme-clair { --pastille: #ffffff; --pastille-bord: var(--bord); }
+
+#types[open] summary { margin-bottom: 8px; }
+#types summary { cursor: pointer; }
+#types summary .nom { display: inline-flex; vertical-align: top; margin-left: 4px; }
+.explication { display: flex; align-items: center; gap: 8px; }
+.explication .lien { flex: none; }
+.faire-regle { opacity: 0; }
+.fichier:hover .faire-regle, .faire-regle:focus-visible { opacity: 1; }
+
+/* Guide de départ */
+.sans-menu { grid-template-columns: 1fr; }
+.sans-menu .cote { display: none; }
+.sans-menu main { align-items: center; justify-content: center; border-left: 0; }
+section.guide { width: 100%; max-width: 520px; padding: 28px; gap: 16px; border-radius: 8px; }
+.guide .entete > small { flex: 1; }
+
 section.a-propos { flex-direction: row; align-items: center; gap: 16px; }
+.a-propos p { flex: 1; }
 
 /* Coches et interrupteurs */
 .coche, .interrupteur { appearance: none; flex: none; margin: 0; display: grid; place-items: center; border: 1px solid var(--bord); cursor: pointer; }

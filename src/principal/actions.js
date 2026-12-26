@@ -1,15 +1,18 @@
 // Ce que la fenêtre a le droit de demander.
-const { app, dialog, ipcMain, shell, BrowserWindow } = require('electron');
+const { app, dialog, ipcMain, nativeTheme, shell, BrowserWindow } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { verifierRegles } = require('../tri/regles-choisies');
 const { version } = require('../../package.json');
 const { lireEmplacements, listerDossiers, raisonDeRefuser } = require('./dossiers');
-const { COULEURS, lireReglages, ecrireReglages } = require('./reglages');
+const { PREFERENCES, lireReglages, ecrireReglages } = require('./reglages');
 const { lireDossiers } = require('./lecture');
 const { construireApercu } = require('./apercu');
 const { chercherCopies } = require('./copies');
 const { fichiersProposables, proposerSuppressions } = require('../tri/suppressions');
+const { nomsTrouves, reglesPretes } = require('../tri/regles-pretes');
+const { marquerRefuses, noterRefus } = require('./refus');
+const { miniature } = require('./miniatures');
 const { Historique } = require('./historique');
 const { ranger, annuler } = require('./rangement');
 
@@ -32,6 +35,10 @@ function brancherActions(page) {
     });
   }
 
+  // La page suit ce choix, comme si c'était celui de Windows (voir « light-dark » dans style.css).
+  const appliquerTheme = () => { nativeTheme.themeSource = reglages.theme === 'clair' ? 'light' : 'dark'; };
+  appliquerTheme();
+
   function enregistrer(nouveaux) {
     ecrireReglages(fichierReglages, nouveaux);
     reglages = nouveaux;
@@ -41,12 +48,20 @@ function brancherActions(page) {
     const dossiers = listerDossiers(reglages, emplacements);
     dernierApercu = {
       version,
-      mode: reglages.mode,
-      couleur: reglages.couleur,
+      ...Object.fromEntries(Object.keys(PREFERENCES).map((nom) => [nom, reglages[nom]])),
       regles: reglages.regles,
+      reglesPretes: reglesPretes(fichiersProposables(lecture.fichiers, reglages.regles), reglages.regles),
       dossiers: dossiers.map((d) => ({ ...d, erreur: d.actif && lecture.erreurs.includes(d.chemin) })),
       attributsManquants: lecture.attributsManquants,
-      ...construireApercu({ fichiers: lecture.fichiers, regles: reglages.regles, emplacements, choix: choix ?? {}, suppressions }),
+      refus: { fichiers: reglages.refus.fichiers.length, familles: reglages.refus.familles },
+      ...construireApercu({
+        fichiers: marquerRefuses(lecture.fichiers, reglages.refus),
+        regles: reglages.regles,
+        emplacements,
+        choix: choix ?? {},
+        suppressions,
+        famillesRefusees: reglages.refus.familles,
+      }),
     };
     return dernierApercu;
   }
@@ -76,16 +91,36 @@ function brancherActions(page) {
 
   // La fenêtre envoie seulement ce qui est coché. Les destinations viennent du dernier aperçu :
   // ce qui est rangé est donc exactement ce qui a été montré.
-  repondre('tribio:ranger', (_evenement, coches, aJeter) => seul(() => {
+  repondre('tribio:ranger', (_evenement, coches, aJeter) => seul(async () => {
     const jeter = new Set(aJeter);
     const garder = new Set(coches);
-    return ranger({
-      deplacements: dernierApercu.deplacements.filter((d) => garder.has(d.source) && !jeter.has(d.source)),
+    const possibles = dernierApercu.deplacements.filter((d) => !jeter.has(d.source));
+    // Ce qui reste décoché est un refus. Sans rien de coché, on jette seulement : ce n'est pas un choix.
+    const laisses = garder.size > 0 ? possibles.filter((d) => !garder.has(d.source)) : [];
+    if (garder.size > 0) {
+      enregistrer({ ...reglages, refus: noterRefus({ refus: reglages.refus, laisses, apercu: dernierApercu, fichiers: lecture.fichiers }) });
+    }
+    const resultat = await ranger({
+      deplacements: possibles.filter((d) => garder.has(d.source)),
       suppressions: dernierApercu.suppressions.filter((s) => jeter.has(s.source)),
       historique,
       mettreALaCorbeille: (chemin) => shell.trashItem(chemin),
     });
+    return { ...resultat, laisses: laisses.length };
   }));
+
+  // Propose à nouveau un fichier refusé, ou tout si aucun n'est précisé.
+  repondre('tribio:reproposer', (_evenement, source) => {
+    const refus = source === undefined
+      ? { fichiers: [], familles: [] }
+      : { ...reglages.refus, fichiers: reglages.refus.fichiers.filter((f) => f.source !== source) };
+    enregistrer({ ...reglages, refus });
+  });
+
+  // Seulement pour les images du dernier aperçu.
+  repondre('tribio:miniature', (_evenement, source) => (
+    miniature([...dernierApercu.deplacements, ...dernierApercu.suppressions].find((f) => f.source === source))
+  ));
 
   repondre('tribio:historique', () => historique.lister());
 
@@ -93,13 +128,16 @@ function brancherActions(page) {
     seul(() => annuler({ historique, idLot, idElement }))
   ));
 
-  repondre('tribio:changer-mode', (_evenement, mode) => {
-    enregistrer({ ...reglages, mode: mode === 'perso' ? 'perso' : 'auto' });
+  repondre('tribio:changer-preference', (_evenement, nom, valeur) => {
+    if (!Object.hasOwn(PREFERENCES, nom) || !PREFERENCES[nom].includes(valeur)) throw new Error('Préférence inconnue');
+    enregistrer({ ...reglages, [nom]: valeur });
+    appliquerTheme();
   });
 
-  repondre('tribio:changer-couleur', (_evenement, couleur) => {
-    if (COULEURS.includes(couleur)) enregistrer({ ...reglages, couleur });
-  });
+  // Pendant qu'une règle s'écrit : les fichiers déjà analysés qu'elle concernerait.
+  repondre('tribio:essayer-mots', (_evenement, mots) => (
+    nomsTrouves(fichiersProposables(lecture.fichiers, reglages.regles), mots.map(String))
+  ));
 
   // Renvoie null si les règles sont enregistrées, sinon la raison du refus (et rien ne change).
   repondre('tribio:changer-regles', (_evenement, voulues) => {
