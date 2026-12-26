@@ -1,6 +1,10 @@
 # Cahier des charges de Tribio
 
-> **Changement du 26 décembre 2026 :** le travail se fait sur GitHub, dans le dépôt privé `remipoulet-dev/tribio`, et non plus dans `Documents/tribio`. Le reste du texte d'origine, ci-dessous, est inchangé.
+> **Changement du 26 décembre 2026 :** le travail se fait sur GitHub, dans le dépôt privé `remipoulet-dev/tribio`, et non plus dans `Documents/tribio`.
+>
+> **Ajout du 26 décembre 2026 :** après l'analyse des dossiers à ranger, Tribio propose des dossiers qui regroupent les fichiers d'une même famille. Rien n'est créé sans l'accord de l'utilisateur.
+>
+> Le reste du texte d'origine, ci-dessous, est inchangé.
 
 On crée ensemble Tribio, une application Windows qui range les fichiers du Bureau, des Téléchargements et d'autres dossiers selon des règles choisies par l'utilisateur. Elle est pour moi et mes amies, chacune sur son PC. Réponds en français, simplement : je débute avec Git et le code.
 
