@@ -94,4 +94,7 @@
 
 - « Ne pas bouger » l'emporte sur les familles, mais pas sur une règle par mot.
 - Les règles choisies s'appliquent aussi en mode automatique.
+
+**À prévoir**
+
 - Étape 6 : thème clair, guide et icône, d'après la maquette.
