@@ -144,7 +144,7 @@ function proposerFamilles({ fichiers, regles, dossiers }) {
     if (raisonDeProteger(fichier, contenuParDossier.get(chemin.resolve(fichier.dossier).toLowerCase()))) continue;
     const choix = choisirRegle(fichier.nom, regles);
     // Les exceptions et les règles déjà choisies par l'utilisateur passent avant.
-    if (choix.laisser === 'exception' || choix.regle?.par === 'mot') continue;
+    if (choix.laisser === 'exception' || choix.laisser === 'type-bloque' || choix.regle?.par === 'mot') continue;
     const mots = decouper(chemin.parse(fichier.nom).name);
     const simples = mots.map(simplifier);
     candidats.push({

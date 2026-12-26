@@ -25,7 +25,8 @@ function nomDeFamilleValide(nom) {
  * choix : { [nom proposé]: { active, nom } }, seulement pour les familles modifiées à l'écran.
  */
 function construireApercu({ fichiers, regles, emplacements, choix = {}, suppressions = [] }) {
-  const familles = proposerFamilles({ fichiers, regles, dossiers: emplacements }).map((proposition) => {
+  const propositions = regles.familles === false ? [] : proposerFamilles({ fichiers, regles, dossiers: emplacements });
+  const familles = propositions.map((proposition) => {
     const choisi = Object.hasOwn(choix, proposition.nom) ? choix[proposition.nom] : {};
     const nomVoulu = typeof choisi.nom === 'string' ? choisi.nom.trim() : proposition.nom;
     const valide = nomDeFamilleValide(nomVoulu);

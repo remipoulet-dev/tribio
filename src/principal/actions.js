@@ -2,9 +2,10 @@
 const { app, dialog, ipcMain, shell, BrowserWindow } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { creerReglesParDefaut } = require('../tri/regles-par-defaut');
+const { verifierRegles } = require('../tri/regles-choisies');
+const { version } = require('../../package.json');
 const { lireEmplacements, listerDossiers, raisonDeRefuser } = require('./dossiers');
-const { lireReglages, ecrireReglages } = require('./reglages');
+const { COULEURS, lireReglages, ecrireReglages } = require('./reglages');
 const { lireDossiers } = require('./lecture');
 const { construireApercu } = require('./apercu');
 const { chercherCopies } = require('./copies');
@@ -18,7 +19,6 @@ function brancherActions(page) {
   const adresse = pathToFileURL(page).href;
   const fichierReglages = path.join(app.getPath('userData'), 'reglages.json');
   const emplacements = lireEmplacements(app);
-  const regles = creerReglesParDefaut();
   let reglages = lireReglages(fichierReglages);
   let lecture = { fichiers: [], erreurs: [], attributsManquants: false };
   let suppressions = [];
@@ -40,10 +40,13 @@ function brancherActions(page) {
   function apercu(choix) {
     const dossiers = listerDossiers(reglages, emplacements);
     dernierApercu = {
+      version,
       mode: reglages.mode,
+      couleur: reglages.couleur,
+      regles: reglages.regles,
       dossiers: dossiers.map((d) => ({ ...d, erreur: d.actif && lecture.erreurs.includes(d.chemin) })),
       attributsManquants: lecture.attributsManquants,
-      ...construireApercu({ fichiers: lecture.fichiers, regles, emplacements, choix: choix ?? {}, suppressions }),
+      ...construireApercu({ fichiers: lecture.fichiers, regles: reglages.regles, emplacements, choix: choix ?? {}, suppressions }),
     };
     return dernierApercu;
   }
@@ -51,7 +54,7 @@ function brancherActions(page) {
   repondre('tribio:analyser', async (_evenement, choix) => {
     const actifs = listerDossiers(reglages, emplacements).filter((d) => d.actif);
     lecture = await lireDossiers(actifs.map((d) => d.chemin));
-    const proposables = fichiersProposables(lecture.fichiers, regles);
+    const proposables = fichiersProposables(lecture.fichiers, reglages.regles);
     suppressions = proposerSuppressions({
       proposables, groupesDeCopies: await chercherCopies(proposables), maintenant: Date.now(),
     });
@@ -92,6 +95,18 @@ function brancherActions(page) {
 
   repondre('tribio:changer-mode', (_evenement, mode) => {
     enregistrer({ ...reglages, mode: mode === 'perso' ? 'perso' : 'auto' });
+  });
+
+  repondre('tribio:changer-couleur', (_evenement, couleur) => {
+    if (COULEURS.includes(couleur)) enregistrer({ ...reglages, couleur });
+  });
+
+  // Renvoie null si les règles sont enregistrées, sinon la raison du refus (et rien ne change).
+  repondre('tribio:changer-regles', (_evenement, voulues) => {
+    const { regles, probleme } = verifierRegles(voulues);
+    if (probleme) return probleme;
+    enregistrer({ ...reglages, regles });
+    return null;
   });
 
   repondre('tribio:activer-dossier', (_evenement, id, actif) => {
