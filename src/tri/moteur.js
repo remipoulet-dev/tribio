@@ -17,7 +17,7 @@ function trouverType(nom, types) {
 }
 
 // Priorité : exceptions, puis mot dans le nom, puis famille acceptée, puis type.
-// « famille » : { destination, id, mot, parDate } si ce fichier fait partie d'une famille.
+// « famille » : { destination, id, mot, parDate, anneeProbable } si ce fichier fait partie d'une famille.
 function choisirRegle(nom, regles, famille) {
   const { exceptions, mots, types } = regles;
   if (exceptions.noms.some((n) => memeNom(n, nom)) || contientExtension(exceptions.extensions, nom)) {
@@ -30,8 +30,8 @@ function choisirRegle(nom, regles, famille) {
   const parType = trouverType(nom, types);
   if (parType?.destination === null) return { laisser: 'type-bloque' };
   if (famille) {
-    const { destination, id, mot, parDate = false } = famille;
-    return { destination, regle: { par: 'famille', valeur: mot, famille: id, parDate } };
+    const { destination, id, mot, parDate = false, anneeProbable = false } = famille;
+    return { destination, regle: { par: 'famille', valeur: mot, famille: id, parDate, anneeProbable } };
   }
   if (parType) return { destination: parType.destination, regle: { par: 'type', valeur: parType.nom } };
 

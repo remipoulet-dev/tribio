@@ -27,6 +27,9 @@ function lireDansLeNom(nom, modifie, maintenant) {
     ?? premiere(/(?<!\d)(\d{1,2})[-_. ](\d{1,2})[-_. ](\d{4})(?!\d)/g, ([j, m, a]) => creerDate(a, m, j, maintenant)) // 16.11.2024
     ?? premiere(/(?<!\d)(\d{2})[-_.](\d{2})[-_.](\d{2})(?![-_.]?\d)/g, ([j, m, a]) => creerDate(2000 + a, m, j, maintenant)); // 16.11.24
   if (complete) return complete;
+  // « 2024-2025 » : une année scolaire, donc une date au milieu de sa première moitié.
+  const annees = premiere(/(?<!\d)(20\d{2})[-_/ ](20\d{2})(?!\d)/g, ([a, b]) => (b === a + 1 ? creerDate(a, 11, 1, maintenant) : null));
+  if (annees) return annees;
 
   const sansAnnee = (jour, mois) => {
     if (modifie === null) return null;
@@ -48,7 +51,8 @@ function lireDansLeNom(nom, modifie, maintenant) {
 }
 
 /**
- * Donne une date à chaque fichier : Map fichier → Date ou null.
+ * Donne une date à chaque fichier : Map fichier → { date, sure }. « date » est null si rien n'est fiable,
+ * « sure » dit si elle est écrite dans le nom.
  * Des fichiers copiés tous ensemble (changement de PC) portent la date de la copie : elle ne dit rien.
  */
 function daterFichiers(fichiers, maintenant) {
@@ -59,7 +63,8 @@ function daterFichiers(fichiers, maintenant) {
     const nombre = Number.isFinite(f.modifieLe) ? parJour.get(jourDe(f)).length : 0;
     const fiable = nombre > 0 && !(nombre >= COPIES_EN_MASSE && nombre > connus.length / 2);
     const modifie = fiable ? new Date(f.modifieLe) : null;
-    return [f, lireDansLeNom(f.nom, modifie, maintenant) ?? modifie];
+    const ecrite = lireDansLeNom(f.nom, modifie, maintenant);
+    return [f, { date: ecrite ?? modifie, sure: ecrite !== null }];
   }));
 }
 

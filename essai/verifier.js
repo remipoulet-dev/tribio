@@ -87,7 +87,7 @@ async function verifier(page) {
   await dansLaPage("document.getElementById('tout-ouvrir').click()");
   const apercu = await texte();
   for (const attendu of [
-    'Documents > Vacances', "Documents > Recherche d'emploi", 'Documents > Cours > Anglais', 'Documents > Cours > Histoire-géo', 'Documents > Papiers administratifs > Attestations et justificatifs', 'Documents > Factures',
+    'Documents > Vacances', "Documents > Recherche d'emploi", 'Documents > Cours > 2025-2026 > Anglais', 'Documents > Cours > Histoire-géo', 'Documents > Papiers administratifs > Attestations et justificatifs', 'Documents > Factures',
     'deviendra « photo (1).jpg »', 'Téléchargement en cours', 'Raccourci', 'Type inconnu', `${total} fichiers cochés sur ${total}`,
   ]) assert.ok(apercu.includes(attendu), `Absent de l'aperçu : ${attendu}\n${apercu}`);
   assert.ok(!apercu.includes('Documents > Camille'), 'Un prénom a donné un dossier');

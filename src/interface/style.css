@@ -80,6 +80,8 @@ button:not(:disabled) { cursor: pointer; }
 #menu button:hover:not(:disabled) { background: var(--survol); }
 #menu button[aria-current] { background: var(--choisi); }
 #menu button[aria-current]::before { content: ""; position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent); }
+#mise-a-jour:not(:empty) { display: grid; gap: 8px; margin: 0 4px 12px; padding: 10px; border: 1px solid var(--trait); border-radius: 4px; font-size: 12px; }
+#mise-a-jour small { color: var(--discret); }
 .signature { padding: 0 12px; font-size: 12px; line-height: 16px; color: var(--discret); }
 
 /* Page */

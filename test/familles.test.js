@@ -105,12 +105,12 @@ test('avec deux sujets possibles, le plus précis gagne, sinon le premier de la 
 
 test('les cours sont rangés par matière, pas au nom de l’élève', () => {
   assert.deepEqual(classer([
-    'Anglais DS BTS BLANC Camille Durand.docx', 'anglais Camille Durand 12.03.2025.docx', 'CEJM Camille Durand 4 mai.docx', 'CEJM DS 14.10.docx',
+    'Anglais DS BTS BLANC Camille Durand.docx', 'anglais Camille Durand.docx', 'CEJM Camille Durand 4 mai.docx', 'CEJM DS 14.10.docx',
     'BTS SIO épreuve écrite Camille Durand.pdf', 'BTS blanc sujet.pdf', 'TP à rendre.docx', 'Français Lyon.docx', 'français synthèse Camille.docx',
     'La virtualisation.docx', 'diaporama-veille.pdf', 'Active Directory.docx',
   ]), {
     Cours: ['BTS blanc sujet.pdf', 'TP à rendre.docx'],
-    'Cours\\Anglais': ['Anglais DS BTS BLANC Camille Durand.docx', 'anglais Camille Durand 12.03.2025.docx'],
+    'Cours\\Anglais': ['Anglais DS BTS BLANC Camille Durand.docx', 'anglais Camille Durand.docx'],
     'Cours\\Français': ['Français Lyon.docx', 'français synthèse Camille.docx'],
     'Cours\\CEJM': ['CEJM Camille Durand 4 mai.docx', 'CEJM DS 14.10.docx'],
     'Cours\\Informatique': ['BTS SIO épreuve écrite Camille Durand.pdf', 'La virtualisation.docx', 'diaporama-veille.pdf', 'Active Directory.docx'],
@@ -167,21 +167,34 @@ test('un document du même moment qu’un cours aide à le reconnaître, mais la
   const autour = (jour) => classer([
     date('cours a.pdf', 2025, 3, 10), date('réseau.docx', 2025, 3, jour), date('courrier.docx', 2025, 3, 10),
   ]);
-  assert.deepEqual(autour(12), { Cours: ['cours a.pdf', 'réseau.docx'] });
+  assert.deepEqual(autour(12), { Cours: [], 'Cours\\2024-2025': ['cours a.pdf', 'réseau.docx'] });
   assert.deepEqual(autour(28), {});
 });
 
-test('beaucoup de cours sur plusieurs années : un sous-dossier par année scolaire', () => {
-  const noms = [
-    'anglais 16.11.2023.docx', 'anglais 20240110.docx', 'anglais avril 2024.docx', 'anglais 12-05-2024 b.docx',
-    'anglais 18.09.2024.docx', 'anglais 2024-11-05.docx', 'anglais 3 mars 2025.docx',
-  ];
-  assert.deepEqual(Object.keys(classer(noms)), ['Cours', 'Cours\\Anglais']);
-  const familles = classer([...noms, 'anglais.docx']);
-  assert.deepEqual(familles, {
-    Cours: [], 'Cours\\Anglais': ['anglais.docx'],
-    'Cours\\Anglais\\2023-2024': noms.slice(0, 4), 'Cours\\Anglais\\2024-2025': noms.slice(4),
+test('les cours vont par année scolaire, puis par matière, même avec peu de fichiers', () => {
+  const propositions = proposer([
+    'anglais 16.11.2023.docx', 'anglais 20241105.docx', 'maths 3 mars 2025.docx', date('maths.docx', 2024, 10, 2), 'anglais.docx', 'TP.docx', 'cours 2024-2025.pdf',
+  ]);
+  assert.deepEqual(Object.fromEntries(propositions.map((p) => [p.id, nomsDe(p)])), {
+    Cours: ['TP.docx'], 'Cours\\Anglais': ['anglais.docx'],
+    'Cours\\2023-2024': [], 'Cours\\2023-2024\\Anglais': ['anglais 16.11.2023.docx'],
+    'Cours\\2024-2025': ['cours 2024-2025.pdf'], 'Cours\\2024-2025\\Anglais': ['anglais 20241105.docx'],
+    'Cours\\2024-2025\\Maths': ['maths 3 mars 2025.docx', 'maths.docx'],
   });
+  // Seule la date écrite dans le nom est sûre.
+  assert.deepEqual(propositions.at(-1).membres.map((m) => m.dateSure), [true, false]);
+});
+
+test('les papiers de la banque sont séparés par année quand il y en a beaucoup', () => {
+  const noms = [2024, 2025].flatMap((annee) => [1, 2, 3, 4].map((mois) => `relevé de compte ${annee}-0${mois}-05.pdf`));
+  assert.deepEqual(Object.keys(classer(noms.slice(0, 7))), ['Banque']);
+  assert.deepEqual(classer(noms), { Banque: [], 'Banque\\2024': noms.slice(0, 4), 'Banque\\2025': noms.slice(4) });
+});
+
+test('un dossier déjà rangé n’est plus proposé, sauf pour le ranger mieux', () => {
+  const dedans = (nom) => fichier(nom, { dossier: 'C:\\Faux\\Documents\\Cours' });
+  assert.deepEqual(classer([dedans('cours a.pdf'), dedans('TP b.pdf')]), {});
+  assert.deepEqual(Object.keys(classer([dedans('cours a.pdf'), dedans('anglais 1.pdf'), dedans('anglais 2.pdf')])), ['Cours', 'Cours\\Anglais']);
 });
 
 test('les photos sans sujet sont rangées par année, puis par mois si elles sont nombreuses', () => {

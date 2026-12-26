@@ -33,7 +33,8 @@ function noterRefus({ refus, laisses, apercu, fichiers }) {
   const decoches = new Set(laisses);
   const montrees = new Set(apercu.familles.map((f) => f.id));
   const refusees = apercu.familles.filter((famille) => {
-    const membres = apercu.deplacements.filter((d) => d.regle.famille === famille.id);
+    // Refuser un dossier refuse ses sous-dossiers : il faut donc que tout soit décoché, eux compris.
+    const membres = apercu.deplacements.filter((d) => d.regle.famille === famille.id || d.regle.famille?.startsWith(`${famille.id}\\`));
     return !famille.active || (membres.length > 0 && membres.every((d) => decoches.has(d)));
   }).map((f) => f.id);
 

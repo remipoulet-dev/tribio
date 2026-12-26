@@ -3,6 +3,7 @@ node_modules/
 
 # Résultats de fabrication (installateur, étape 7)
 dist/
+dist-ancien*
 
 # Secrets : ne doivent jamais aller dans Git
 .env

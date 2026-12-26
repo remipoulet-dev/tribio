@@ -2,14 +2,13 @@
 const { app, BrowserWindow, Menu, nativeTheme } = require('electron');
 const path = require('node:path');
 const { brancherActions, estOccupe } = require('./principal/actions');
+const { limiterReseau, isolerFenetre } = require('./principal/mises-a-jour');
 const { installerFauxPc } = require('./principal/faux-pc');
 
 const PAGE = path.join(__dirname, 'interface', 'index.html');
 
-// Tout reste sur le PC : on coupe l'accès au réseau de toute l'application.
-// Sans cela, Electron télécharge par exemple un dictionnaire d'orthographe.
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
-app.commandLine.appendSwitch('no-proxy-server');
+// Les fichiers restent sur le PC : Internet ne sert qu'à mettre Tribio à jour.
+limiterReseau();
 
 // « Tribio.exe --essai » : tout se passe dans un faux PC. À faire avant de lire les réglages.
 const dossierEssai = process.argv.includes('--essai') ? installerFauxPc(app) : null;
@@ -56,6 +55,7 @@ if (app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.setAppUserModelId('com.github.remipoulet-dev.tribio'); // le même que dans package.json
     Menu.setApplicationMenu(null);
+    isolerFenetre();
     brancherActions(PAGE, dossierEssai);
     ouvrirFenetre();
   });
