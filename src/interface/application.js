@@ -1,7 +1,7 @@
 // Affiche les écrans et réagit aux clics. Les décisions de tri sont prises ailleurs (src/tri).
 import { el, icone, tuile } from './elements.js';
 import {
-  fichiers, nomDestination, pluriel, pourquoi, raisonLisible, REFUS, tailleLisible,
+  enListe, exemples, fichiers, nomDestination, pluriel, pourquoi, raisonLisible, REFUS, tailleLisible,
 } from './textes.js';
 
 const TYPES = {
@@ -62,6 +62,11 @@ const changerDossier = (action) => demander(async () => {
   const refus = await action();
   await analyser();
   if (refus) etat.message = REFUS[refus];
+});
+
+const changerMode = (mode) => demander(async () => {
+  await window.tribio.changerMode(mode);
+  etat.apercu.mode = mode;
 });
 
 function changerFamille(famille, changement) {
@@ -130,27 +135,90 @@ function parDestination(deplacements) {
 
 const resume = (liste) => `${fichiers(liste.length)}, ${tailleLisible(liste.reduce((total, d) => total + d.taille, 0))}`;
 
-function carteProposee({ nom, liste }) {
-  const { regle, cible } = liste[0];
-  const mots = [...new Set(liste.map((d) => d.regle.valeur))];
+function pile(liste) {
   // Trois feuilles au plus, de types différents si possible.
   const types = [...new Set(liste.map((d) => visuel(d.type)))];
   const feuilles = [...types, ...liste.slice(types.length).map((d) => visuel(d.type))].slice(0, 3);
+  return el('div', { className: `pile pile-${feuilles.length} ton-${feuilles[0]}`, 'aria-hidden': 'true' },
+    feuilles.map((type) => el('span', { className: `feuille ton-${type}` }, icone(type, 30))));
+}
+
+function carteProposee({ nom, liste }) {
+  const { regle, cible } = liste[0];
+  const mots = [...new Set(liste.map((d) => d.regle.valeur))];
   return el('li', { className: 'proposition', title: nom },
-    el('div', { className: `pile pile-${feuilles.length} ton-${feuilles[0]}`, 'aria-hidden': 'true' },
-      feuilles.map((type) => el('span', { className: `feuille ton-${type}` }, icone(type, 30)))),
+    pile(liste),
     el('b', {}, cible.sousDossier),
     el('small', {}, resume(liste)),
     el('small', {}, `${regle.par === 'mot' ? 'Ta règle' : 'Mots repérés'} : ${mots.slice(0, 3).join(', ')}`));
 }
 
-function ecranAccueil() {
+// Mode automatique : chaque dossier proposé est une carte à accepter ou à refuser.
+function carteAAccepter({ nom, liste }) {
+  const gardes = liste.filter((d) => !etat.decoches.has(d.source)).length;
+  return el('li', {},
+    el('label', { className: 'proposition acceptable' },
+      pile(liste),
+      el('input', {
+        id: `carte-${nom}`,
+        type: 'checkbox',
+        className: 'coche',
+        checked: gardes > 0,
+        indeterminate: gardes > 0 && gardes < liste.length,
+        disabled: etat.occupe,
+        'aria-label': `Ranger ${fichiers(liste.length)} dans ${nom}`,
+        onchange: (e) => {
+          liste.forEach((d) => (e.target.checked ? etat.decoches.delete(d.source) : etat.decoches.add(d.source)));
+          afficher();
+        },
+      }),
+      el('b', {}, liste[0].cible.sousDossier ?? nom),
+      el('small', {}, gardes < liste.length ? `${gardes} sur ${fichiers(liste.length)}` : resume(liste)),
+      el('small', { className: 'exemples' }, exemples(liste.map((d) => d.nom))),
+      el('small', {}, `Vers ${nom}`)));
+}
+
+function choixDuMode() {
+  const bouton = (mode, nom) => el('button', {
+    id: `mode-${mode}`,
+    type: 'button',
+    disabled: etat.occupe,
+    'aria-pressed': String(etat.apercu.mode === mode),
+    onclick: () => changerMode(mode),
+  }, icone(mode, 20), nom);
+  return el('div', { className: 'modes', role: 'group', 'aria-label': 'Mode de rangement' },
+    bouton('auto', 'Automatique'), bouton('perso', 'Personnalisé'));
+}
+
+function accueilAutomatique() {
+  const { dossiers, deplacements } = etat.apercu;
+  const actifs = dossiers.filter((d) => d.actif);
+  const choisis = nombreCoches();
+  let sousTitre = `${pluriel(choisis, 'fichier choisi', 'fichiers choisis')} dans ${enListe(actifs.map((d) => d.nom))}. Rien ne bouge avant ton accord.`;
+  if (actifs.length === 0) sousTitre = 'Aucun dossier choisi. Passe en mode Personnalisé pour en choisir un.';
+
+  return [
+    choixDuMode(),
+    entete(deplacements.length > 0 ? 'Tout est prêt, tu choisis' : 'Rien à ranger', sousTitre,
+      el('button', {
+        id: 'analyser', type: 'button', className: 'principal', disabled: etat.occupe || choisis === 0, onclick: lancerAnalyse,
+      }, etat.occupe ? 'Analyse en cours' : 'Vérifier')),
+    avertissements(),
+    deplacements.length > 0 ? el('section', {},
+      el('h2', {}, 'Voici ce que je te propose'),
+      el('p', { className: 'discret' }, 'Décoche ce que tu ne veux pas, le reste est déjà prêt.'),
+      el('ul', { className: 'propositions' }, parDestination(deplacements).map(carteAAccepter))) : null,
+  ];
+}
+
+function accueilPersonnalise() {
   const { dossiers, deplacements } = etat.apercu;
   const actifs = dossiers.filter((d) => d.actif);
   const proposes = parDestination(deplacements.filter((d) => d.regle.par !== 'type'));
   const reste = parDestination(deplacements.filter((d) => d.regle.par === 'type'));
 
   return [
+    choixDuMode(),
     entete(
       deplacements.length > 0 ? pluriel(deplacements.length, 'fichier à ranger', 'fichiers à ranger') : 'Rien à ranger',
       actifs.length > 0 ? 'Rien ne bouge avant ton accord.' : 'Choisis au moins un dossier à surveiller.',
@@ -178,6 +246,8 @@ function ecranAccueil() {
       }))) : null,
   ];
 }
+
+const ecranAccueil = () => (etat.apercu.mode === 'auto' ? accueilAutomatique() : accueilPersonnalise());
 
 // ---------- Aperçu ----------
 
@@ -264,14 +334,14 @@ function toutBasculer() {
 }
 
 function ecranApercu() {
-  const { deplacements, familles, laisses } = etat.apercu;
+  const { mode, deplacements, familles, laisses } = etat.apercu;
   return [
     entete('Aperçu du rangement', "Rien n'a bougé. Décoche ce que tu veux laisser en place.",
       el('div', { className: 'action' },
         el('button', { type: 'button', className: 'principal', disabled: true, 'aria-describedby': 'bientot' }, 'Ranger'),
         el('small', { id: 'bientot' }, 'Disponible à la prochaine étape'))),
     avertissements(),
-    familles.length > 0 ? el('section', { className: 'carte' },
+    mode === 'perso' && familles.length > 0 ? el('section', { className: 'carte' },
       el('h2', {}, 'Familles trouvées'),
       el('p', { className: 'discret' }, 'Change le nom du dossier si tu veux, ou coupe une famille : ses fichiers suivront tes autres règles.'),
       el('ul', {}, familles.map(ligneFamille))) : null,

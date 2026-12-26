@@ -101,9 +101,9 @@ test('si la destination est illisible, le fichier reste en place', async (t) => 
 
 test('les réglages sont retenus, et un fichier abîmé ne bloque rien', (t) => {
   const fichier = path.join(fauxDossier(t), 'profil', 'reglages.json');
-  const depart = { dossiers: { bureau: true, telechargements: true }, ajoutes: [] };
+  const depart = { mode: 'auto', dossiers: { bureau: true, telechargements: true }, ajoutes: [] };
   assert.deepEqual(lireReglages(fichier), depart);
-  const nouveaux = { dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }] };
+  const nouveaux = { mode: 'perso', dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }] };
   ecrireReglages(fichier, nouveaux);
   assert.deepEqual(lireReglages(fichier), nouveaux);
   for (const abime of ['{"doss', 'null', '{"ajoutes":[null,{"chemin":"relatif"}]}']) {
