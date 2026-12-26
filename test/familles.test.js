@@ -23,15 +23,15 @@ function proposer(noms, regles = creerReglesParDefaut()) {
   return proposerFamilles({ fichiers, regles, dossiers: DOSSIERS });
 }
 
-const resume = (propositions) => propositions.map((p) => [p.nom, p.regle.destination.base, p.fichiers.length]);
+const resume = (propositions) => propositions.map((p) => [p.nom, p.regles[0].destination.base, p.fichiers.length]);
 
 test('des fichiers qui partagent un mot forment une famille', () => {
-  const propositions = proposer(['vacances-plage.jpg', 'Vacances 2026.png', 'nos_vacances.jpg', 'chat.jpg']);
-  assert.deepEqual(resume(propositions), [['Vacances', 'images', 3]]);
+  const propositions = proposer(['chorale-concert.jpg', 'Chorale 2026.png', 'notre_chorale.jpg', 'chat.jpg']);
+  assert.deepEqual(resume(propositions), [['Chorale', 'images', 3]]);
 });
 
 test('il faut au moins trois fichiers', () => {
-  assert.deepEqual(proposer(['vacances 1.jpg', 'vacances 2.jpg', 'chat.jpg']), []);
+  assert.deepEqual(proposer(['chorale 1.jpg', 'chorale 2.jpg', 'chat.jpg']), []);
 });
 
 test('à nombre égal, le nom le plus précis est choisi, avec ses accents', () => {
@@ -40,8 +40,8 @@ test('à nombre égal, le nom le plus précis est choisi, avec ses accents', () 
 });
 
 test('le singulier et le pluriel vont ensemble', () => {
-  const propositions = proposer(['recette tarte.pdf', 'recettes soupe.pdf', 'recettes gateau.pdf']);
-  assert.deepEqual(resume(propositions), [['Recette', 'documents', 3]]);
+  const propositions = proposer(['poeme hiver.pdf', 'poemes mer.pdf', 'poemes nuit.pdf']);
+  assert.deepEqual(resume(propositions), [['Poeme', 'documents', 3]]);
 });
 
 test('une famille de types mélangés va dans Documents', () => {
@@ -51,12 +51,12 @@ test('une famille de types mélangés va dans Documents', () => {
 
 test('un fichier n’est que dans une seule famille', () => {
   const propositions = proposer([
-    'cours maths.pdf', 'cours histoire.pdf', 'cours anglais.pdf', 'cours maths 2.pdf',
-    'maths devoir.pdf', 'maths exercice.pdf', 'maths corrige.pdf',
+    'chorale concert.pdf', 'chorale partition.pdf', 'chorale planning.pdf', 'chorale concert 2.pdf',
+    'concert billet.pdf', 'concert affiche.pdf', 'concert programme.pdf',
   ]);
   const noms = propositions.flatMap((p) => p.fichiers.map((f) => f.nom));
   assert.equal(new Set(noms).size, noms.length);
-  assert.deepEqual(resume(propositions), [['Maths', 'documents', 5]]);
+  assert.deepEqual(resume(propositions), [['Concert', 'documents', 5]]);
 });
 
 test('les mots vagues, les dates et les numéros ne font pas une famille', () => {
@@ -86,9 +86,33 @@ test('une proposition acceptée range exactement les fichiers annoncés', () => 
   const fichiers = ['chorale 1.pdf', 'chorale 2.mp3', 'chorale 3.jpg', 'chat.jpg'].map((n) => fichier(n));
   const regles = creerReglesParDefaut();
   const [proposition] = proposerFamilles({ fichiers, regles, dossiers: DOSSIERS });
-  regles.mots.push(proposition.regle);
+  regles.mots.push(...proposition.regles);
   const { deplacements } = preparerRangement({ fichiers, regles, dossiers: DOSSIERS, nomsExistants: () => [] });
   const ranges = deplacements.filter((d) => d.dossierFinal === 'C:\\Faux\\Documents\\Chorale').map((d) => d.nom);
   assert.deepEqual(ranges, proposition.fichiers.map((f) => f.nom));
   assert.equal(ranges.length, 3);
+});
+
+test('des mots différents sur un même sujet forment une famille, dès deux fichiers', () => {
+  const propositions = proposer(['plage.jpg', 'Hôtel réservation.pdf', 'billets-de-train.pdf', 'CV.pdf', 'lettre_de_motivation.docx', 'chat.jpg']);
+  assert.deepEqual(resume(propositions), [['Vacances', 'documents', 3], ["Recherche d'emploi", 'documents', 2]]);
+  assert.deepEqual(proposer(['plage.jpg', 'chat.jpg']), []);
+});
+
+test('un mot ambigu ne sert pas à reconnaître un sujet', () => {
+  assert.deepEqual(proposer(['cours.pdf', 'exposé.pdf', 'coursier.pdf']), []);
+});
+
+test('un sujet accepté range exactement les fichiers annoncés, même avec deux sujets possibles', () => {
+  const noms = ['plage.jpg', 'hotel.pdf', 'voyage cours.pdf', 'exposé.pdf', 'devoirs.pdf', 'chat.jpg'];
+  const fichiers = noms.map((n) => fichier(n));
+  const regles = creerReglesParDefaut();
+  const propositions = proposerFamilles({ fichiers, regles, dossiers: DOSSIERS });
+  regles.mots.push(...propositions.flatMap((p) => p.regles));
+  const { deplacements } = preparerRangement({ fichiers, regles, dossiers: DOSSIERS, nomsExistants: () => [] });
+  for (const { nom, fichiers: annonces } of propositions) {
+    const ranges = deplacements.filter((d) => d.dossierFinal.endsWith(`\\${nom}`)).map((d) => d.nom);
+    assert.deepEqual(ranges.sort(), annonces.map((f) => f.nom).sort());
+  }
+  assert.deepEqual(propositions.map((p) => [p.nom, p.fichiers.length]), [['Vacances', 3], ['Études', 2]]);
 });

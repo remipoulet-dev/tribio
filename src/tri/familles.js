@@ -1,12 +1,15 @@
-// Propose des dossiers pour les fichiers d'une même famille, d'après les mots de leurs noms.
-// Ce ne sont que des propositions : une famille acceptée devient une règle par mot.
+// Propose des dossiers pour les fichiers d'une même famille, d'après les mots de leurs noms :
+// d'abord les sujets connus (themes.js), puis les mots que plusieurs fichiers partagent.
+// Ce ne sont que des propositions : une famille acceptée devient des règles par mot.
 const { win32: chemin } = require('node:path');
 const { memeDossier, decouper, simplifier } = require('./noms');
 const { raisonDeProteger } = require('./protections');
 const { dossierDeDestination } = require('./destinations');
 const { choisirRegle } = require('./moteur');
+const { THEMES } = require('./themes');
 
 const FICHIERS_MINIMUM = 3;
+const FICHIERS_MINIMUM_THEME = 2; // le sujet est connu : deux fichiers suffisent
 const MOTS_MAXIMUM = 4;
 
 // Mots trop courants pour donner un sens à un dossier.
@@ -74,11 +77,63 @@ function choisirBase(candidats) {
   return bases.size === 1 ? [...bases][0] : 'documents';
 }
 
+// La règle « port » attraperait aussi « portugal » : un tel mot est ambigu.
+// « trouves » : les fichiers où le mot est vraiment présent.
+function estAmbigu(cle, trouves, candidats) {
+  return candidats.some((c) => !trouves.has(c) && c.texte.includes(` ${cle}`));
+}
+
+function proposerParTheme(candidats) {
+  const familles = [];
+  const dejaPris = new Set();
+  for (const theme of THEMES) {
+    const membres = new Set();
+    const mots = [];
+    for (const mot of theme.mots) {
+      const trouves = new Set(candidats.filter((c) => (
+        [' ', 's ', 'x '].some((fin) => `${c.texte} `.includes(` ${mot}${fin}`))
+      )));
+      if (estAmbigu(mot, trouves, candidats)) continue;
+      const libres = [...trouves].filter((c) => !dejaPris.has(c));
+      if (libres.length === 0) continue;
+      mots.push(mot);
+      libres.forEach((c) => membres.add(c));
+    }
+    if (membres.size < FICHIERS_MINIMUM_THEME) continue;
+    membres.forEach((c) => dejaPris.add(c));
+    familles.push({ nom: theme.nom, mots, membres: [...membres] });
+  }
+  return familles;
+}
+
+function proposerParMotCommun(candidats, dejaPris) {
+  const assezGrande = (e) => e.fichiers.size >= FICHIERS_MINIMUM;
+  let expressions = [...releverExpressions(candidats).values()]
+    .filter((e) => assezGrande(e) && !estAmbigu(e.cle, e.fichiers, candidats));
+  const retirer = (membres) => {
+    for (const expression of expressions) membres.forEach((c) => expression.fichiers.delete(c));
+    expressions = expressions.filter(assezGrande);
+  };
+  retirer(dejaPris);
+
+  const familles = [];
+  while (expressions.length > 0) {
+    // La plus grande famille d'abord ; à égalité, le nom le plus précis.
+    const choisie = expressions.reduce((a, b) => {
+      const ecart = b.fichiers.size - a.fichiers.size || b.cle.length - a.cle.length;
+      return ecart > 0 ? b : a;
+    });
+    const membres = [...choisie.fichiers];
+    familles.push({ nom: choisie.titre, mots: [choisie.cle], membres });
+    retirer(membres);
+  }
+  return familles;
+}
+
 /**
- * Renvoie une liste de propositions, de la plus grande famille à la plus petite :
- * [{ nom, fichiers, regle: { mot, destination } }]
+ * Renvoie une liste de propositions : [{ nom, fichiers, regles: [{ mot, destination }] }]
  *
- * Pour accepter une proposition, ajouter sa « regle » à la fin de regles.mots,
+ * Pour accepter des propositions, ajouter leurs « regles » à la fin de regles.mots, dans l'ordre,
  * puis préparer un nouvel aperçu avec preparerRangement.
  */
 function proposerFamilles({ fichiers, regles, dossiers }) {
@@ -97,35 +152,19 @@ function proposerFamilles({ fichiers, regles, dossiers }) {
     });
   }
 
-  let expressions = [...releverExpressions(candidats).values()].filter(({ cle, fichiers: trouves }) => (
-    trouves.size >= FICHIERS_MINIMUM
-    // La règle « port » attraperait aussi « portugal » : on écarte ces mots ambigus.
-    && candidats.every((c) => trouves.has(c) || !c.texte.includes(` ${cle}`))
-  ));
+  const parTheme = proposerParTheme(candidats);
+  const familles = [...parTheme, ...proposerParMotCommun(candidats, parTheme.flatMap((f) => f.membres))];
 
-  const propositions = [];
-  while (expressions.length > 0) {
-    // La plus grande famille d'abord ; à égalité, le nom le plus précis.
-    const choisie = expressions.reduce((a, b) => {
-      const ecart = b.fichiers.size - a.fichiers.size || b.cle.length - a.cle.length;
-      return ecart > 0 ? b : a;
-    });
-    expressions = expressions.filter((e) => e !== choisie);
-
-    const membres = [...choisie.fichiers];
-    const destination = { base: choisirBase(membres), sousDossier: choisie.titre };
+  return familles.flatMap(({ nom, mots, membres }) => {
+    const destination = { base: choisirBase(membres), sousDossier: nom };
     const dossierFinal = destination.base && dossierDeDestination(destination, dossiers);
-    if (!dossierFinal || membres.every((c) => memeDossier(c.fichier.dossier, dossierFinal))) continue;
-
-    propositions.push({
-      nom: choisie.titre,
+    if (!dossierFinal || membres.every((c) => memeDossier(c.fichier.dossier, dossierFinal))) return [];
+    return [{
+      nom,
       fichiers: membres.map((c) => c.fichier),
-      regle: { mot: choisie.cle, destination },
-    });
-    for (const expression of expressions) membres.forEach((c) => expression.fichiers.delete(c));
-    expressions = expressions.filter((e) => e.fichiers.size >= FICHIERS_MINIMUM);
-  }
-  return propositions;
+      regles: mots.map((mot) => ({ mot, destination: { ...destination } })),
+    }];
+  });
 }
 
 module.exports = { proposerFamilles };
