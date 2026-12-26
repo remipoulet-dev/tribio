@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('tribio', {
   apercu: (choix) => ipcRenderer.invoke('tribio:apercu', choix),
   ranger: (coches, aJeter) => ipcRenderer.invoke('tribio:ranger', coches, aJeter),
   reproposer: (source) => ipcRenderer.invoke('tribio:reproposer', source),
-  miniature: (source) => ipcRenderer.invoke('tribio:miniature', source),
+  miniature: (source, grande) => ipcRenderer.invoke('tribio:miniature', source, grande),
   historique: () => ipcRenderer.invoke('tribio:historique'),
   annuler: (idLot, idElement) => ipcRenderer.invoke('tribio:annuler', idLot, idElement),
   changerPreference: (nom, valeur) => ipcRenderer.invoke('tribio:changer-preference', nom, valeur),

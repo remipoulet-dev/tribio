@@ -10,7 +10,7 @@ const { lireDossiers } = require('./lecture');
 const { construireApercu } = require('./apercu');
 const { chercherCopies } = require('./copies');
 const { fichiersProposables, proposerSuppressions } = require('../tri/suppressions');
-const { nomsTrouves, reglesPretes } = require('../tri/regles-pretes');
+const { nomsTrouves, listerRegles } = require('../tri/regles-pretes');
 const { marquerRefuses, noterRefus } = require('./refus');
 const { miniature } = require('./miniatures');
 const { Historique } = require('./historique');
@@ -50,7 +50,7 @@ function brancherActions(page) {
       version,
       ...Object.fromEntries(Object.keys(PREFERENCES).map((nom) => [nom, reglages[nom]])),
       regles: reglages.regles,
-      reglesPretes: reglesPretes(fichiersProposables(lecture.fichiers, reglages.regles), reglages.regles),
+      listeRegles: listerRegles(fichiersProposables(lecture.fichiers, reglages.regles), reglages.regles),
       dossiers: dossiers.map((d) => ({ ...d, erreur: d.actif && lecture.erreurs.includes(d.chemin) })),
       attributsManquants: lecture.attributsManquants,
       refus: { fichiers: reglages.refus.fichiers.length, familles: reglages.refus.familles },
@@ -118,8 +118,8 @@ function brancherActions(page) {
   });
 
   // Seulement pour les images du dernier aperçu.
-  repondre('tribio:miniature', (_evenement, source) => (
-    miniature([...dernierApercu.deplacements, ...dernierApercu.suppressions].find((f) => f.source === source))
+  repondre('tribio:miniature', (_evenement, source, grande) => (
+    miniature([...dernierApercu.deplacements, ...dernierApercu.suppressions].find((f) => f.source === source), grande === true)
   ));
 
   repondre('tribio:historique', () => historique.lister());
