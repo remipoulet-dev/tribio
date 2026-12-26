@@ -30,6 +30,8 @@ Ces images montrent de faux fichiers.
 2. L'ouvrir. Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Au premier lancement, choisir **Essayer avec de faux fichiers** pour découvrir sans risque.
 
+Ensuite, Tribio se met à jour tout seul : quand une nouvelle version est publiée dans Releases, il la télécharge et l'installe à la fermeture. Cela ne marche que si le dépôt est public. C'est son seul usage d'Internet.
+
 Pour désinstaller : Paramètres de Windows, **Applications**, **Applications installées**, Tribio, **Désinstaller**.
 
 ## Ouvrir Tribio depuis le code

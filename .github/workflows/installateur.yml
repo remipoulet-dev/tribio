@@ -1,30 +1,50 @@
-# Quand une version est publiée sur GitHub, fabrique l'installateur Windows, l'essaie,
-# puis le joint à la version pour qu'on puisse le télécharger.
-name: Installateur
+# Quand le numéro de version change dans la version principale, fabrique l'installateur, l'essaie,
+# puis publie la version. Les Tribio déjà installés la trouvent alors et se mettent à jour.
+name: Publier une version
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
 
 permissions:
   contents: write
 
+concurrency: publier
+
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - id: version
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          deja=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .tag_name")
+          echo "deja=$deja" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.version.outputs.deja == ''
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run installateur
-      - run: npm run test:installateur
-      - run: gh release upload "$TAG" dist/Tribio-Setup-*.exe
-        shell: bash
+      - if: steps.version.outputs.deja == ''
+        run: |
+          npm ci
+          npm test
+          npm run test:fenetre
+          npm run installateur
+          npm run test:installateur
+          npm run test:mise-a-jour
+      # « latest.yml » dit aux Tribio installés quelle est la dernière version, et permet de contrôler le téléchargement.
+      - if: steps.version.outputs.deja == ''
         env:
-          TAG: ${{ github.event.release.tag_name }}
-          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/Tribio-Setup-*.exe dist/Tribio-Setup-*.exe.blockmap dist/latest.yml \
+            --target "$GITHUB_SHA" --title "Tribio ${TAG#v}" --notes "Ce qui a changé est décrit dans SUIVI.md."

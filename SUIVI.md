@@ -158,3 +158,18 @@ Premier retour sur un vrai PC : des cours allaient dans un dossier au nom de l'�
 
 - Tribio lit seulement les noms et les dates, pas le contenu : un fichier au nom peu parlant (« TC5.docx ») reste dans Documents.
 - Les listes de mots sont dans `src/tri/themes.js` et `src/tri/prenoms.js`.
+
+## Mises à jour automatiques (version 0.9.0)
+
+**Fait**
+
+- Tribio regarde au démarrage, puis toutes les six heures, s'il existe une version plus récente sur GitHub. Il la télécharge et propose de redémarrer, sinon il l'installe à la fermeture. Jamais pendant un rangement.
+- Les réglages et l'historique sont gardés.
+- Pour publier une version : changer son numéro dans `package.json` et fusionner. GitHub fabrique, essaie et publie. Si un essai échoue, rien n'est publié.
+- La fenêtre n'a aucun accès à Internet. Seule la mise à jour peut joindre GitHub, sans rien envoyer sur l'utilisateur.
+
+**À savoir**
+
+- Le dépôt doit être public : une clé GitHub dans l'application pourrait être volée. Tant qu'il est privé, Tribio marche normalement mais ne trouve pas de mise à jour.
+- L'adresse du dépôt est dans `package.json`, « build.publish ».
+- Une version sans les mises à jour (0.7 ou 0.8) doit être remplacée une dernière fois à la main.

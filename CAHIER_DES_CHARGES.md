@@ -2,6 +2,8 @@
 
 > **Changement du 26 décembre 2026 :** le travail se fait sur GitHub, dans le dépôt privé `remipoulet-dev/tribio`, et non plus dans `Documents/tribio`.
 >
+> **Ajout du 26 décembre 2026 :** Tribio se met à jour tout seul depuis les versions publiées sur GitHub. C'est son seul usage d'Internet, et rien n'est envoyé sur les fichiers de l'utilisateur.
+>
 > **Ajout du 26 décembre 2026 :** après l'analyse des dossiers à ranger, Tribio propose des dossiers qui regroupent les fichiers d'une même famille. Rien n'est créé sans l'accord de l'utilisateur. Deux modes : automatique (tout est préparé, il n'y a plus qu'à accepter) et personnalisé (plus de liberté).
 >
 > **Corbeille, décision du 26 décembre 2026 :** Tribio peut suggérer des fichiers à supprimer. Ceux que l'utilisateur coche lui-même vont à la Corbeille de Windows, jamais effacés pour de bon.
