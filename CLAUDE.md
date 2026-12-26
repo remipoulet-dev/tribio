@@ -1,0 +1,35 @@
+# Règles pour travailler sur Tribio
+
+Tribio est une application Windows (Electron) qui range les fichiers selon des règles choisies par l'utilisateur. Lire `CAHIER_DES_CHARGES.md` pour le détail et `SUIVI.md` pour savoir où on en est.
+
+## Façon de travailler
+
+- Répondre en français, simplement : la personne débute avec Git et le code.
+- Faire une seule étape à la fois, montrer le résultat, l'expliquer et attendre l'accord avant la suivante.
+- Tout le travail se fait sur GitHub : la personne change de PC, rien ne doit exister seulement en local.
+
+## Sécurité (obligatoire)
+
+- Ne jamais supprimer ni écraser un fichier. Si le nom existe déjà : "photo (1).jpg".
+- Rien ne bouge avant que l'utilisateur ait validé l'aperçu.
+- Chaque déplacement est noté et peut être annulé.
+- Ne pas toucher aux raccourcis, dossiers, fichiers cachés ou système, ni aux téléchargements en cours.
+- Laisser en place les fichiers ouverts ou bloqués, et le signaler.
+- Ne pas fouiller dans les sous-dossiers.
+- Tout reste sur le PC, rien n'est envoyé sur Internet.
+
+## Technique
+
+- Electron (HTML, CSS, JavaScript), installateur avec electron-builder.
+- Logique de tri séparée de l'interface et testée.
+- `contextIsolation` activé, `nodeIntegration` désactivé.
+- Demander à Windows l'emplacement des dossiers, aucun chemin en dur.
+- Tester sur un faux dossier, jamais sur les vrais fichiers de la personne.
+
+## GitHub
+
+- Dépôt privé "tribio" sur le compte remipoulet-dev.
+- Email Git : 374028725+remipoulet-dev@users.noreply.github.com, jamais l'adresse d'école. À régler avant le premier commit.
+- Après chaque étape : mettre à jour `SUIVI.md`, commit et push.
+- Jamais de `push --force`, ni de mot de passe, clé ou fichier `.env` dans Git.
+- Demander avant de rendre le dépôt public, d'inviter quelqu'un ou de supprimer quelque chose.
