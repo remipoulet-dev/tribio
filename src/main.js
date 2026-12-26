@@ -2,6 +2,11 @@
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('node:path');
 
+// Tout reste sur le PC : on coupe l'accès au réseau de toute l'application.
+// Sans cela, Electron télécharge par exemple un dictionnaire d'orthographe.
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
+app.commandLine.appendSwitch('no-proxy-server');
+
 function ouvrirFenetre() {
   const fenetre = new BrowserWindow({
     width: 1000,
@@ -16,7 +21,6 @@ function ouvrirFenetre() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      // Sans cela, le correcteur orthographique télécharge un dictionnaire sur Internet.
       spellcheck: false,
     },
   });
