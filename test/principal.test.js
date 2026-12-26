@@ -89,6 +89,33 @@ test('l’aperçu tient compte des noms déjà présents et des familles modifi�
   }
 });
 
+test('renommer ou couper un dossier tient compte de ses sous-dossiers', async (t) => {
+  const bureau = fauxDossier(t, ['anglais 1.pdf', 'anglais 2.pdf', 'cours.pdf']);
+  const { fichiers } = await lireDossiers([bureau]);
+  const documents = path.join(bureau, 'Documents');
+  const ranger = (choix) => {
+    const { deplacements } = construireApercu({ fichiers, regles: creerReglesParDefaut(), emplacements: { documents }, choix });
+    return Object.fromEntries(deplacements.map((d) => [d.nom, d.cible.sousDossier]));
+  };
+  const attendu = (anglais, cours) => ({ 'anglais 1.pdf': anglais, 'anglais 2.pdf': anglais, 'cours.pdf': cours });
+  assert.deepEqual(ranger({}), attendu('Cours\\Anglais', 'Cours'));
+  assert.deepEqual(ranger({ Cours: { nom: 'Lycée' }, 'Cours\\Anglais': { nom: 'Langues' } }), attendu('Lycée\\Langues', 'Lycée'));
+  assert.deepEqual(ranger({ 'Cours\\Anglais': { active: false } }), attendu('Cours', 'Cours'));
+  assert.deepEqual(ranger({ Cours: { active: false } }), attendu(undefined, undefined));
+});
+
+test('une règle préparée depuis un dossier daté ne garde pas la date', () => {
+  const dossier = 'C:\\Faux';
+  const fichiers = [2023, 2024].flatMap((annee) => [1, 2, 3, 4].map((jour) => ({
+    nom: `anglais 0${jour}.10.${annee}.pdf`, dossier, taille: 1, estDossier: false, estLien: false, estCache: false, estSysteme: false,
+  })));
+  const preparer = (choix) => construireApercu({ fichiers, regles: creerReglesParDefaut(), emplacements: { documents: 'C:\\Documents' }, choix }).deplacements[0];
+  const { cible, motPropose, dossierPropose } = preparer({});
+  assert.deepEqual([cible.sousDossier, motPropose, dossierPropose], ['Cours\\Anglais\\2023-2024', 'anglais', 'Cours\\Anglais']);
+  assert.equal(preparer({ 'Cours\\Anglais\\2023-2024': { active: false } }).cible.sousDossier, 'Cours\\Anglais');
+  assert.equal(preparer({ 'Cours\\Anglais': { active: false } }).cible.sousDossier, 'Cours');
+});
+
 test('si la destination est illisible, le fichier reste en place', async (t) => {
   const bureau = fauxDossier(t, ['photo.jpg', 'pas-un-dossier']);
   const { fichiers } = await lireDossiers([bureau]);

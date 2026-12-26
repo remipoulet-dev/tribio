@@ -2,7 +2,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { proposerFamilles } = require('../src/tri/familles');
-const { preparerRangement } = require('../src/tri/moteur');
+const { THEMES } = require('../src/tri/themes');
+const { enMots } = require('../src/tri/noms');
 const { creerReglesParDefaut } = require('../src/tri/regles-par-defaut');
 
 const DOSSIERS = {
@@ -18,12 +19,14 @@ const fichier = (nom, details = {}) => ({
   estDossier: false, estLien: false, estCache: false, estSysteme: false, ...details,
 });
 
-function proposer(noms, regles = creerReglesParDefaut()) {
+function proposer(noms, regles = creerReglesParDefaut(), nomsDuCompte = []) {
   const fichiers = noms.map((n) => (typeof n === 'string' ? fichier(n) : n));
-  return proposerFamilles({ fichiers, regles, dossiers: DOSSIERS });
+  return proposerFamilles({ fichiers, regles, dossiers: DOSSIERS, nomsDuCompte });
 }
 
-const resume = (propositions) => propositions.map((p) => [p.nom, p.regles[0].destination.base, p.fichiers.length]);
+const nomsDe = (proposition) => proposition.membres.map((m) => m.fichier.nom);
+const resume = (propositions) => propositions.map((p) => [p.id, p.base, p.membres.length]);
+const classer = (noms, nomsDuCompte) => Object.fromEntries(proposer(noms, undefined, nomsDuCompte).map((p) => [p.id, nomsDe(p)]));
 
 test('des fichiers qui partagent un mot forment une famille', () => {
   const propositions = proposer(['chorale-concert.jpg', 'Chorale 2026.png', 'notre_chorale.jpg', 'chat.jpg']);
@@ -54,7 +57,7 @@ test('un fichier n’est que dans une seule famille', () => {
     'chorale concert.pdf', 'chorale partition.pdf', 'chorale planning.pdf', 'chorale concert 2.pdf',
     'concert billet.pdf', 'concert affiche.pdf', 'concert programme.pdf',
   ]);
-  const noms = propositions.flatMap((p) => p.fichiers.map((f) => f.nom));
+  const noms = propositions.flatMap(nomsDe);
   assert.equal(new Set(noms).size, noms.length);
   assert.deepEqual(resume(propositions), [['Concert', 'documents', 5]]);
 });
@@ -67,7 +70,7 @@ test('les mots vagues, les dates et les numéros ne font pas une famille', () =>
 
 test('un mot qui ressemble n’entre pas dans la famille', () => {
   const [port] = proposer(['port a.jpg', 'port b.jpg', 'port c.jpg', 'portugal.jpg']);
-  assert.deepEqual(port.fichiers.map((f) => f.nom), ['port a.jpg', 'port b.jpg', 'port c.jpg']);
+  assert.deepEqual(nomsDe(port), ['port a.jpg', 'port b.jpg', 'port c.jpg']);
 });
 
 test('protections, exceptions et règles existantes sont respectées', () => {
@@ -83,17 +86,6 @@ test('des types tous inconnus ne sont pas proposés', () => {
   assert.deepEqual(proposer(['projet a.xyz', 'projet b.xyz', 'projet c.xyz']), []);
 });
 
-test('une proposition acceptée range exactement les fichiers annoncés', () => {
-  const fichiers = ['chorale 1.pdf', 'chorale 2.mp3', 'chorale 3.jpg', 'chat.jpg'].map((n) => fichier(n));
-  const regles = creerReglesParDefaut();
-  const [proposition] = proposerFamilles({ fichiers, regles, dossiers: DOSSIERS });
-  regles.mots.push(...proposition.regles);
-  const { deplacements } = preparerRangement({ fichiers, regles, dossiers: DOSSIERS, nomsExistants: () => [] });
-  const ranges = deplacements.filter((d) => d.dossierFinal === 'C:\\Faux\\Documents\\Chorale').map((d) => d.nom);
-  assert.deepEqual(ranges, proposition.fichiers.map((f) => f.nom));
-  assert.equal(ranges.length, 3);
-});
-
 test('des mots différents sur un même sujet forment une famille, dès deux fichiers', () => {
   const propositions = proposer(['plage.jpg', 'Hôtel réservation.pdf', 'billets-de-train.pdf', 'CV.pdf', 'lettre_de_motivation.docx', 'chat.jpg']);
   assert.deepEqual(resume(propositions), [['Vacances', 'documents', 3], ["Recherche d'emploi", 'documents', 2]]);
@@ -101,20 +93,105 @@ test('des mots différents sur un même sujet forment une famille, dès deux fic
 });
 
 test('un mot qui ressemble ne fait pas entrer dans un sujet', () => {
-  const [etudes] = proposer(['cours.pdf', 'exposé.pdf', 'courses.pdf']);
-  assert.deepEqual(etudes.fichiers.map((f) => f.nom), ['cours.pdf', 'exposé.pdf']);
+  const [cours] = proposer(['cours.pdf', 'exposé.pdf', 'courses.pdf']);
+  assert.deepEqual(nomsDe(cours), ['cours.pdf', 'exposé.pdf']);
 });
 
-test('un sujet accepté range exactement les fichiers annoncés, même avec deux sujets possibles', () => {
-  const noms = ['plage.jpg', 'hotel.pdf', 'voyage cours.pdf', 'exposé.pdf', 'devoirs.pdf', 'chat.jpg'];
-  const fichiers = noms.map((n) => fichier(n));
+test('avec deux sujets possibles, le plus précis gagne, sinon le premier de la liste', () => {
+  assert.deepEqual(classer(['plage.jpg', 'hotel.pdf', 'voyage cours.pdf', 'exposé.pdf', 'devoirs.pdf', 'chat.jpg', 'anglais devoir voyage.pdf']), {
+    Vacances: ['plage.jpg', 'hotel.pdf', 'voyage cours.pdf'], Cours: ['exposé.pdf', 'devoirs.pdf', 'anglais devoir voyage.pdf'],
+  });
+});
+
+test('les cours sont rangés par matière, pas au nom de l’élève', () => {
+  assert.deepEqual(classer([
+    'Anglais DS BTS BLANC Camille Durand.docx', 'anglais Camille Durand 12.03.2025.docx', 'CEJM Camille Durand 4 mai.docx', 'CEJM DS 14.10.docx',
+    'BTS SIO épreuve écrite Camille Durand.pdf', 'BTS blanc sujet.pdf', 'TP à rendre.docx', 'Français Lyon.docx', 'français synthèse Camille.docx',
+    'La virtualisation.docx', 'diaporama-veille.pdf', 'Active Directory.docx',
+  ]), {
+    Cours: ['BTS blanc sujet.pdf', 'TP à rendre.docx'],
+    'Cours\\Anglais': ['Anglais DS BTS BLANC Camille Durand.docx', 'anglais Camille Durand 12.03.2025.docx'],
+    'Cours\\Français': ['Français Lyon.docx', 'français synthèse Camille.docx'],
+    'Cours\\CEJM': ['CEJM Camille Durand 4 mai.docx', 'CEJM DS 14.10.docx'],
+    'Cours\\Informatique': ['BTS SIO épreuve écrite Camille Durand.pdf', 'La virtualisation.docx', 'diaporama-veille.pdf', 'Active Directory.docx'],
+  });
+});
+
+test('un sous-dossier n’est pas créé pour un seul fichier', () => {
+  assert.deepEqual(classer(['cours maths.pdf', 'exposé svt.pdf']), { Cours: ['cours maths.pdf', 'exposé svt.pdf'] });
+});
+
+test('un mot à double sens ne suffit pas, sauf avec un indice ou beaucoup de cours', () => {
+  assert.deepEqual(classer(['histoire du soir.pdf', 'réseau.docx', 'notre histoire.pdf', 'serveur.txt']), {});
+  assert.deepEqual(classer(['histoire chapitre 2.pdf', 'philo sujet 4.docx']), { Cours: ['histoire chapitre 2.pdf', 'philo sujet 4.docx'] });
+  const { Cours, 'Cours\\Informatique': informatique } = classer(['cours a.pdf', 'TP b.pdf', 'devoir c.pdf', 'réseau.docx', 'serveur.txt', 'réseau.png']);
+  assert.deepEqual([Cours, informatique], [['cours a.pdf', 'TP b.pdf', 'devoir c.pdf'], ['réseau.docx', 'serveur.txt']]);
+});
+
+test('les papiers administratifs sont reconnus, et les sujets plus précis passent avant', () => {
+  assert.deepEqual(classer([
+    '1234567_Demande_pieces_justificatives_V1.PDF', 'attestation-domicile.pdf', 'ACCORD-PREALABLE-CONVENTION.pdf', 'contrat téléphone.pdf', 'cerfa.pdf',
+    'fiche de paie mars.pdf', 'contrat de travail.pdf', 'convention de stage.pdf', 'rapport_de_stage.docx',
+  ]), {
+    Travail: ['fiche de paie mars.pdf', 'contrat de travail.pdf'],
+    'Papiers administratifs': ['cerfa.pdf'],
+    'Papiers administratifs\\Contrats et conventions': ['ACCORD-PREALABLE-CONVENTION.pdf', 'contrat téléphone.pdf'],
+    'Papiers administratifs\\Attestations et justificatifs': ['1234567_Demande_pieces_justificatives_V1.PDF', 'attestation-domicile.pdf'],
+    Cours: [],
+    'Cours\\Stage': ['convention de stage.pdf', 'rapport_de_stage.docx'],
+  });
+});
+
+test('un nom de personne ne fait jamais un dossier', () => {
+  assert.deepEqual(classer(['Camille Durand a.pdf', 'Camille Durand b.pdf', 'Camille Durand c.pdf']), {});
+  assert.deepEqual(classer(['xavion 1.pdf', 'Xavion 2.pdf', 'xavion 3.pdf']), { Xavion: ['xavion 1.pdf', 'Xavion 2.pdf', 'xavion 3.pdf'] });
+  assert.deepEqual(classer(['xavion 1.pdf', 'Xavion 2.pdf', 'xavion 3.pdf'], ['xavio']), {});
+  assert.deepEqual(classer(['xavion 1.pdf', 'Xavion 2.pdf', 'xavion 3.pdf'], ['xaviond']), {});
+  assert.deepEqual(classer(['a.b@exemple.fr.txt', 'c.d@exemple.fr.txt', 'e.f@exemple.fr.txt']), {});
+  assert.deepEqual(classer(['chorale Camille 1.pdf', 'chorale Camille 2.pdf', 'Camille chorale.pdf']), { Chorale: ['chorale Camille 1.pdf', 'chorale Camille 2.pdf', 'Camille chorale.pdf'] });
+});
+
+test('un installateur n’entre dans aucun sujet', () => {
+  assert.deepEqual(classer(['python cours.exe', 'cours a.pdf', 'cours b.pdf']), { Cours: ['cours a.pdf', 'cours b.pdf'] });
+});
+
+test('les listes de mots sont écrites comme le moteur les lit', () => {
+  const mots = THEMES.flatMap((t) => [t, ...(t.sousDossiers ?? [])]).flatMap((t) => [...(t.mots ?? []), ...(t.fragiles ?? []), ...(t.indices ?? [])]);
+  assert.deepEqual(mots.filter((mot) => mot !== enMots(mot)), []);
+});
+
+const le = (annee, mois, jour) => new Date(annee, mois - 1, jour, 10).getTime();
+const date = (nom, ...jour) => fichier(nom, { modifieLe: le(...jour) });
+
+test('un document du même moment qu’un cours aide à le reconnaître, mais la date seule ne suffit pas', () => {
+  const autour = (jour) => classer([
+    date('cours a.pdf', 2025, 3, 10), date('réseau.docx', 2025, 3, jour), date('courrier.docx', 2025, 3, 10),
+  ]);
+  assert.deepEqual(autour(12), { Cours: ['cours a.pdf', 'réseau.docx'] });
+  assert.deepEqual(autour(28), {});
+});
+
+test('beaucoup de cours sur plusieurs années : un sous-dossier par année scolaire', () => {
+  const noms = [
+    'anglais 16.11.2023.docx', 'anglais 20240110.docx', 'anglais avril 2024.docx', 'anglais 12-05-2024 b.docx',
+    'anglais 18.09.2024.docx', 'anglais 2024-11-05.docx', 'anglais 3 mars 2025.docx',
+  ];
+  assert.deepEqual(Object.keys(classer(noms)), ['Cours', 'Cours\\Anglais']);
+  const familles = classer([...noms, 'anglais.docx']);
+  assert.deepEqual(familles, {
+    Cours: [], 'Cours\\Anglais': ['anglais.docx'],
+    'Cours\\Anglais\\2023-2024': noms.slice(0, 4), 'Cours\\Anglais\\2024-2025': noms.slice(4),
+  });
+});
+
+test('les photos sans sujet sont rangées par année, puis par mois si elles sont nombreuses', () => {
+  const photos = (nombre, mois) => Array.from({ length: nombre }, (_, i) => `IMG_2024${mois}${String(i + 1).padStart(2, '0')}_1200.jpg`);
+  assert.deepEqual(classer(photos(9, '07')), {});
+  assert.deepEqual(Object.keys(classer(photos(12, '07'))), ['2024']);
+  assert.deepEqual(resume(proposer([...photos(12, '07'), ...photos(9, '08'), 'IMG_20230101.jpg'])), [
+    ['2024', 'images', 0], ['2024\\07 juillet', 'images', 12], ['2024\\08 août', 'images', 9],
+  ]);
   const regles = creerReglesParDefaut();
-  const propositions = proposerFamilles({ fichiers, regles, dossiers: DOSSIERS });
-  regles.mots.push(...propositions.flatMap((p) => p.regles));
-  const { deplacements } = preparerRangement({ fichiers, regles, dossiers: DOSSIERS, nomsExistants: () => [] });
-  for (const { nom, fichiers: annonces } of propositions) {
-    const ranges = deplacements.filter((d) => d.dossierFinal.endsWith(`\\${nom}`)).map((d) => d.nom);
-    assert.deepEqual(ranges.sort(), annonces.map((f) => f.nom).sort());
-  }
-  assert.deepEqual(propositions.map((p) => [p.nom, p.fichiers.length]), [['Vacances', 3], ['Études', 2]]);
+  regles.types.find((t) => t.nom === 'Images').destination = { base: 'images', sousDossier: 'Photos' };
+  assert.deepEqual(proposer(photos(12, '07'), regles).map((p) => [p.prefixe, p.id]), [['Photos', '2024']]);
 });

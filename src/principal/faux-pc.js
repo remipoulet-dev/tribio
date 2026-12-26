@@ -10,11 +10,13 @@ const CONTENU = {
   Bureau: [
     'plage.jpg', 'budget-vacances.xlsx', 'exposé-histoire.pptx', 'lettre-motivation.docx', 'facture-telephone.pdf',
     'chorale-photo.jpg', 'notes.txt', 'Mon jeu.lnk', 'capture-ecran.png', 'cache.pdf',
+    'Anglais DS Camille Durand.docx', 'Anglais Camille Durand 12.03.docx', 'histoire chapitre 2.docx',
   ],
   'Téléchargements': [
     'photo.jpg', 'billets-train.pdf', 'hôtel-réservation.pdf', 'cours-maths.pdf', 'CV_2026.docx', 'facture-electricite.pdf',
     'chorale-concert.mp4', 'chorale-partition.pdf', 'chanson.mp3', 'installation-lecteur.exe', 'sauvegarde.zip',
     'cours-histoire.pdf.crdownload', 'maison.blend', 'vieux-programme.exe',
+    'attestation-domicile.pdf', 'demande_pieces_justificatives.pdf',
   ],
   Images: ['photo.jpg'],
   Documents: [],

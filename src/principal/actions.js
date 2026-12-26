@@ -1,5 +1,6 @@
 // Ce que la fenêtre a le droit de demander.
 const { app, dialog, ipcMain, nativeTheme, shell, BrowserWindow } = require('electron');
+const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { verifierRegles } = require('../tri/regles-choisies');
@@ -23,6 +24,7 @@ function brancherActions(page, dossierEssai = null) {
   const adresse = pathToFileURL(page).href;
   const fichierReglages = path.join(app.getPath('userData'), 'reglages.json');
   const emplacements = lireEmplacements(app);
+  const nomsDuCompte = [os.userInfo().username, path.basename(app.getPath('home'))]; // reste sur le PC
   let reglages = lireReglages(fichierReglages);
   let lecture = { fichiers: [], erreurs: [], attributsManquants: false };
   let suppressions = [];
@@ -63,6 +65,7 @@ function brancherActions(page, dossierEssai = null) {
         choix: choix ?? {},
         suppressions,
         famillesRefusees: reglages.refus.familles,
+        nomsDuCompte,
       }),
     };
     return dernierApercu;
