@@ -9,7 +9,7 @@ export function tailleLisible(octets) {
   return `${(octets / valeur).toLocaleString('fr-FR', { maximumFractionDigits: unite === 'Ko' ? 0 : 1 })} ${unite}`;
 }
 
-const BASES = {
+export const BASES = {
   images: 'Images',
   documents: 'Documents',
   videos: 'Vidéos',
@@ -18,17 +18,10 @@ const BASES = {
 };
 
 export const nomDestination = ({ base, sousDossier }) => (
-  sousDossier ? `${BASES[base]}/${sousDossier}` : BASES[base]
+  sousDossier ? `${BASES[base]}/${sousDossier.replaceAll('\\', '/')}` : BASES[base]
 );
 
 export const enListe = (noms) => new Intl.ListFormat('fr').format(noms);
-
-// « plage.jpg, hôtel.pdf et 2 autres »
-export function exemples(noms) {
-  const reste = noms.length - 2;
-  if (reste <= 0) return enListe(noms);
-  return enListe([...noms.slice(0, 2), reste === 1 ? noms[2] : `${reste} autres`]);
-}
 
 const RAISONS = {
   'raccourci': 'Raccourci',
@@ -38,6 +31,7 @@ const RAISONS = {
   'telechargement-en-cours': 'Téléchargement en cours',
   'exception': 'Dans tes exceptions',
   'type-inconnu': 'Type inconnu',
+  'type-bloque': 'Ta règle : ne pas bouger',
   'deja-range': 'Déjà au bon endroit',
   'destination-invalide': 'Dossier de destination introuvable',
   'destination-illisible': 'Dossier de destination illisible',
@@ -80,6 +74,12 @@ export const nomDuDossier = (chemin) => chemin.split(/[\\/]/).at(-2);
 export const REFUS = {
   'deja-present': 'Ce dossier est déjà dans la liste.',
   'disque-entier': "Choisis un dossier précis plutôt qu'un disque entier.",
+  'mot-vide': 'Écris un mot à chercher.',
+  'mot-existe': 'Tu as déjà une règle pour ce mot.',
+  'dossier-invalide': "Windows n'accepte pas ce nom de dossier.",
+  'exception-vide': 'Écris un nom de fichier ou une extension.',
+  'exception-existe': 'Cette exception est déjà dans la liste.',
+  'regles-illisibles': "Ces règles n'ont pas pu être enregistrées.",
   'dossier-systeme': 'Ce dossier sert à Windows ou à des programmes. Tribio préfère ne pas y toucher.',
 };
 

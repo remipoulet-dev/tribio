@@ -1,14 +1,14 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 4 faite, en attente d'accord.
+**Où on en est :** étape 5 faite, en attente d'accord.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Projet, dépôt et fenêtre vide qui s'ouvre | Faite |
 | 2 | Moteur de tri avec tests, sans rien déplacer | Faite |
 | 3 | Choix des dossiers et aperçu | Faite |
-| 4 | Rangement réel, historique et annulation | Faite, en attente d'accord |
-| 5 | Écrans Règles et Options | À faire |
+| 4 | Rangement réel, historique et annulation | Faite |
+| 5 | Écrans Règles et Options | Faite, en attente d'accord |
 | 6 | Guide, thèmes et icône | À faire |
 | 7 | Installateur, essayé sur un autre PC | À faire |
 
@@ -55,7 +55,7 @@
 - Deux modes. Automatique : Tribio décrit ce qu'il propose, il n'y a plus qu'à accepter ou décocher. Personnalisé : on choisit les dossiers, les noms et les familles. Les deux passent par l'aperçu.
 - Accueil : dossiers à ranger (Bureau, Téléchargements et ceux qu'on ajoute), nombre de fichiers, dossiers proposés, bouton Analyser.
 - Aperçu : familles à renommer ou à couper, liste « fichier → destination » avec cases à cocher, fichiers laissés en place avec la raison.
-- Style de la maquette, logo choisi et mention « Développé par Rémi Poulet-Denecque ». La police Figtree est incluse dans l'application.
+- Style de la maquette, logo choisi et mention « Développé par Rémi Poulet-Denecque ». Le style a été refait à l'étape 5.
 - Les dossiers choisis sont retenus d'une fois sur l'autre.
 - Tribio demande à Windows quels fichiers sont cachés ou système. Sans réponse, il les laisse en place.
 - Un disque entier, les dossiers de Windows et ceux des programmes ne peuvent pas être ajoutés.
@@ -78,8 +78,23 @@
 - Un fichier mis à la Corbeille se récupère depuis la Corbeille, pas depuis l'Historique.
 - Annuler laisse en place les dossiers créés, même vides.
 
+## Étape 5 (26 décembre 2026)
+
+**Fait**
+
+- Écran Règles, visible en mode personnalisé : ranger selon un mot du nom, regrouper ou non par famille, choisir le dossier de chaque type ou « Ne pas bouger ».
+- Écran Options : mode, dossiers à ranger, exceptions (un nom de fichier ou une extension), couleur (vert, bleu ou orange).
+- Les règles sont vérifiées avant d'être enregistrées, puis retenues d'une fois sur l'autre.
+- Nouveau design dans l'esprit de Windows 11, avec la police de Windows : liste compacte, détails du dossier à droite, barre d'état en bas.
+- Icônes de fichiers en couleur, dossiers illustrés et barre de place.
+- « Développé par Rémi Poulet-Denecque » en haut du menu, visible sur tous les écrans.
+
+**À savoir**
+
+- « Ne pas bouger » l'emporte sur les familles, mais pas sur une règle par mot.
+- Les règles choisies s'appliquent aussi en mode automatique.
+
 **À prévoir**
 
-- Le nouveau design, plus fin, quand la maquette sera validée.
-- Étape 5 : les écrans Règles et Options.
+- Le nouveau logo, quand il sera choisi : remplacer `src/interface/logo.svg`.
 - Étape 6 : thème clair, guide et icône, d'après la maquette.

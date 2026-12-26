@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('tribio', {
   historique: () => ipcRenderer.invoke('tribio:historique'),
   annuler: (idLot, idElement) => ipcRenderer.invoke('tribio:annuler', idLot, idElement),
   changerMode: (mode) => ipcRenderer.invoke('tribio:changer-mode', mode),
+  changerCouleur: (couleur) => ipcRenderer.invoke('tribio:changer-couleur', couleur),
+  changerRegles: (regles) => ipcRenderer.invoke('tribio:changer-regles', regles),
   activerDossier: (id, actif) => ipcRenderer.invoke('tribio:activer-dossier', id, actif),
   ajouterDossier: () => ipcRenderer.invoke('tribio:ajouter-dossier'),
   retirerDossier: (id) => ipcRenderer.invoke('tribio:retirer-dossier', id),

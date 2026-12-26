@@ -22,7 +22,10 @@ function choisirRegle(nom, regles) {
   if (exceptions.noms.some((n) => memeNom(n, nom)) || contientExtension(exceptions.extensions, nom)) {
     return { laisser: 'exception' };
   }
-  const parMot = mots.find(({ mot }) => contientMot(nom, mot));
+  const parType = trouverType(nom, types);
+  // « Ne pas bouger » ce type l'emporte sur les familles, mais pas sur les mots choisis par l'utilisateur.
+  const typeBloque = parType?.destination === null;
+  const parMot = mots.find(({ mot, famille }) => contientMot(nom, mot) && !(typeBloque && famille !== undefined));
   if (parMot) {
     // Une famille acceptée est une règle par mot qui porte en plus le nom de sa famille.
     const regle = parMot.famille === undefined
@@ -31,7 +34,7 @@ function choisirRegle(nom, regles) {
     return { destination: parMot.destination, regle };
   }
 
-  const parType = trouverType(nom, types);
+  if (typeBloque) return { laisser: 'type-bloque' };
   if (parType) return { destination: parType.destination, regle: { par: 'type', valeur: parType.nom } };
 
   return { laisser: 'type-inconnu' };
