@@ -1,4 +1,4 @@
-// Retient les dossiers choisis, dans un petit fichier du profil de l'utilisateur.
+// Retient le mode et les dossiers choisis, dans un petit fichier du profil de l'utilisateur.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -8,6 +8,7 @@ function verifier(brut) {
   const dossiers = brut?.dossiers ?? {};
   const ajoutes = Array.isArray(brut?.ajoutes) ? brut.ajoutes : [];
   return {
+    mode: brut?.mode === 'perso' ? 'perso' : 'auto',
     dossiers: {
       bureau: dossiers.bureau !== false,
       telechargements: dossiers.telechargements !== false,

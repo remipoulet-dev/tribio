@@ -21,6 +21,15 @@ export const nomDestination = ({ base, sousDossier }) => (
   sousDossier ? `${BASES[base]}/${sousDossier}` : BASES[base]
 );
 
+export const enListe = (noms) => new Intl.ListFormat('fr').format(noms);
+
+// « plage.jpg, hôtel.pdf et 2 autres »
+export function exemples(noms) {
+  const reste = noms.length - 2;
+  if (reste <= 0) return enListe(noms);
+  return enListe([...noms.slice(0, 2), reste === 1 ? noms[2] : `${reste} autres`]);
+}
+
 const RAISONS = {
   'raccourci': 'Raccourci',
   'dossier': 'Dossier',

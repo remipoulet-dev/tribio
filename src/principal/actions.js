@@ -31,6 +31,7 @@ function brancherActions(page) {
   function apercu(choix) {
     const dossiers = listerDossiers(reglages, emplacements);
     return {
+      mode: reglages.mode,
       dossiers: dossiers.map((d) => ({ ...d, erreur: d.actif && lecture.erreurs.includes(d.chemin) })),
       attributsManquants: lecture.attributsManquants,
       ...construireApercu({ fichiers: lecture.fichiers, regles, emplacements, choix: choix ?? {} }),
@@ -44,6 +45,10 @@ function brancherActions(page) {
   });
 
   repondre('tribio:apercu', (_evenement, choix) => apercu(choix));
+
+  repondre('tribio:changer-mode', (_evenement, mode) => {
+    enregistrer({ ...reglages, mode: mode === 'perso' ? 'perso' : 'auto' });
+  });
 
   repondre('tribio:activer-dossier', (_evenement, id, actif) => {
     if (Object.hasOwn(reglages.dossiers, id)) {
