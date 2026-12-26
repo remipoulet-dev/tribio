@@ -4,6 +4,26 @@ Application Windows qui range les fichiers du Bureau et des Téléchargements se
 
 Pour l'instant, Tribio analyse les dossiers choisis, montre un aperçu, range ce que tu coches et peut tout annuler. Les règles, les exceptions, le thème et la couleur se changent dans l'application. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
 
+## En images
+
+Ces images montrent de faux fichiers.
+
+**L'accueil** : les dossiers que Tribio propose.
+
+![Accueil de Tribio](docs/images/accueil-automatique.png)
+
+**L'aperçu** : la photo en grand, et où ira chaque fichier. Rien ne bouge avant l'accord de l'utilisateur.
+
+![Aperçu du rangement](docs/images/apercu.png)
+
+**Les règles** : chacune montre un exemple de ce qu'elle fait.
+
+![Écran Règles](docs/images/regles.png)
+
+**Le thème clair**
+
+![Accueil en thème clair](docs/images/accueil-clair.png)
+
 ## Installer Tribio
 
 1. Se connecter à GitHub, ouvrir le dernier essai réussi dans [Actions](https://github.com/remipoulet-dev/tribio/actions/workflows/essai-windows.yml) et télécharger `Tribio-Setup-….exe`, tout en bas de la page. Plus tard, il sera dans [Releases](https://github.com/remipoulet-dev/tribio/releases).
