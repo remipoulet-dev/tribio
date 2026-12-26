@@ -139,3 +139,4 @@
 **À faire**
 
 - Essayer l'installateur sur un vrai PC, puis sur un autre.
+- Publier la première version dans Releases, pour avoir un lien durable. En attendant, l'installateur d'essai est joint à l'essai Windows de la demande d'ajout, pendant 90 jours.

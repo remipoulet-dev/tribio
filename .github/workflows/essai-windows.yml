@@ -22,6 +22,12 @@ jobs:
       - run: npm run test:fenetre
       - run: npm run installateur
       - run: npm run test:installateur
+      # L'installateur essayé, à télécharger directement (.exe, sans ZIP).
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/Tribio-Setup-*.exe
+          archive: false
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
