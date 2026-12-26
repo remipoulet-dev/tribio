@@ -1,4 +1,5 @@
-// Fabrique un faux PC dans un dossier temporaire, avec des fichiers inventés.
+// Mode essai (« --essai ») : fabrique un faux PC dans un dossier temporaire, avec des fichiers inventés.
+// Les vrais fichiers ne sont ni lus ni touchés.
 const { nativeImage } = require('electron');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');

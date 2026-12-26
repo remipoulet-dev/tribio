@@ -4,9 +4,15 @@ Application Windows qui range les fichiers du Bureau et des Téléchargements se
 
 Pour l'instant, Tribio analyse les dossiers choisis, montre un aperçu, range ce que tu coches et peut tout annuler. Les règles, les exceptions et la couleur se changent dans l'application. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
 
-## Ouvrir Tribio sur un PC Windows
+## Installer Tribio
 
-À la fin du projet, un installateur évitera ces étapes. En attendant :
+1. Ouvrir la page [Releases](https://github.com/remipoulet-dev/tribio/releases) et télécharger `Tribio-Setup-….exe`.
+2. L'ouvrir. Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
+3. Au premier lancement, choisir **Essayer avec de faux fichiers** pour découvrir sans risque.
+
+Pour désinstaller : Paramètres de Windows, **Applications**, **Applications installées**, Tribio, **Désinstaller**.
+
+## Ouvrir Tribio depuis le code
 
 1. Installer [Node.js](https://nodejs.org) (version LTS), le programme qui fait tourner Tribio pendant sa création.
 2. Sur la page GitHub du projet, cliquer sur **Code**, puis **Download ZIP**, et extraire le ZIP.

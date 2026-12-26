@@ -1,0 +1,30 @@
+# Quand une version est publiée sur GitHub, fabrique l'installateur Windows, l'essaie,
+# puis le joint à la version pour qu'on puisse le télécharger.
+name: Installateur
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run installateur
+      - run: npm run test:installateur
+      - run: gh release upload "$TAG" dist/Tribio-Setup-*.exe
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}

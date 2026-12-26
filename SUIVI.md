@@ -10,7 +10,7 @@
 | 4 | Rangement réel, historique et annulation | Faite |
 | 5 | Écrans Règles et Options | Faite |
 | 6 | Guide, thèmes et icône | Faite, en attente d'accord |
-| 7 | Installateur, essayé sur un autre PC | À faire |
+| 7 | Installateur, essayé sur un autre PC | En cours |
 
 ## Étape 1 (26 décembre 2026)
 
@@ -120,4 +120,21 @@
 
 **À prévoir**
 
-- Étape 7 : l'installateur, essayé sur un autre PC.
+- L'étape 7, ci-dessous.
+
+## Étape 7 (en cours)
+
+**Fait**
+
+- Installateur Windows fabriqué par GitHub (`npm run installateur`) et joint à chaque version publiée dans [Releases](https://github.com/remipoulet-dev/tribio/releases).
+- À chaque changement, GitHub installe Tribio sur une machine Windows, range et annule de faux fichiers, puis désinstalle.
+- Mode essai avec de faux fichiers, proposé dès la première page du guide. Aucun vrai dossier n'est lu avant ce choix.
+
+**À savoir**
+
+- L'installateur n'est pas signé (un certificat est payant) : Windows affiche « Windows a protégé votre ordinateur » au premier lancement.
+- La désinstallation garde l'historique et les réglages, dans le profil Windows de l'utilisateur.
+
+**À faire**
+
+- Essayer l'installateur sur un vrai PC, puis sur un autre.

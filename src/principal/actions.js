@@ -18,7 +18,8 @@ const { ranger, annuler } = require('./rangement');
 
 let occupe = false; // vrai pendant que des fichiers bougent
 
-function brancherActions(page) {
+// dossierEssai : l'emplacement du faux PC en mode essai, sinon null.
+function brancherActions(page, dossierEssai = null) {
   const adresse = pathToFileURL(page).href;
   const fichierReglages = path.join(app.getPath('userData'), 'reglages.json');
   const emplacements = lireEmplacements(app);
@@ -48,6 +49,7 @@ function brancherActions(page) {
     const dossiers = listerDossiers(reglages, emplacements);
     dernierApercu = {
       version,
+      essai: dossierEssai !== null,
       ...Object.fromEntries(Object.keys(PREFERENCES).map((nom) => [nom, reglages[nom]])),
       regles: reglages.regles,
       listeRegles: listerRegles(fichiersProposables(lecture.fichiers, reglages.regles), reglages.regles),
@@ -108,6 +110,16 @@ function brancherActions(page) {
     });
     return { ...resultat, laisses: laisses.length };
   }));
+
+  // Ferme Tribio et le rouvre, avec de faux fichiers ou avec les vrais.
+  repondre('tribio:changer-essai', (_evenement, essai) => {
+    if (occupe) throw new Error('Un rangement est en cours');
+    const options = process.argv.slice(1).filter((option) => option !== '--essai');
+    app.relaunch({ args: essai === true ? [...options, '--essai'] : options });
+    app.quit();
+  });
+
+  repondre('tribio:ouvrir-essai', async () => { if (dossierEssai) await shell.openPath(dossierEssai); });
 
   // Propose à nouveau un fichier refusé, ou tout si aucun n'est précisé.
   repondre('tribio:reproposer', (_evenement, source) => {
