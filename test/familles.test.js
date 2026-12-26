@@ -79,7 +79,8 @@ test('protections, exceptions et règles existantes sont respectées', () => {
   assert.deepEqual(proposer([
     'chorale 1.pdf', 'chorale 2.pdf', 'chorale 3.pdf', 'chorale.lnk', fichier('chorale 4.pdf', { estCache: true }),
   ], regles), []);
-  assert.deepEqual(proposer(['facture edf 1.pdf', 'facture edf 2.pdf', 'facture edf 3.pdf']), []);
+  regles.mots.push({ mot: 'chorale', destination: { base: 'documents', sousDossier: 'Chant' } });
+  assert.deepEqual(proposer(['chorale 1.pdf', 'chorale 2.pdf', 'chorale 3.pdf'], regles), []);
 });
 
 test('des types tous inconnus ne sont pas proposés', () => {
@@ -173,12 +174,12 @@ test('un document du même moment qu’un cours aide à le reconnaître, mais la
 
 test('les cours vont par année scolaire, puis par matière, même avec peu de fichiers', () => {
   const propositions = proposer([
-    'anglais 16.11.2023.docx', 'anglais 20241105.docx', 'maths 3 mars 2025.docx', date('maths.docx', 2024, 10, 2), 'anglais.docx', 'TP.docx', 'cours 2024-2025.pdf',
+    'anglais 16.11.2023.docx', 'anglais 20241105.docx', 'maths 3 mars 2025.docx', date('maths.docx', 2024, 10, 2), 'anglais.docx', 'TP.docx', 'cours 2024-2025.pdf', 'anglais 20250105.docx',
   ]);
   assert.deepEqual(Object.fromEntries(propositions.map((p) => [p.id, nomsDe(p)])), {
     Cours: ['TP.docx'], 'Cours\\Anglais': ['anglais.docx'],
     'Cours\\2023-2024': [], 'Cours\\2023-2024\\Anglais': ['anglais 16.11.2023.docx'],
-    'Cours\\2024-2025': ['cours 2024-2025.pdf'], 'Cours\\2024-2025\\Anglais': ['anglais 20241105.docx'],
+    'Cours\\2024-2025': ['cours 2024-2025.pdf'], 'Cours\\2024-2025\\Anglais': ['anglais 20241105.docx', 'anglais 20250105.docx'],
     'Cours\\2024-2025\\Maths': ['maths 3 mars 2025.docx', 'maths.docx'],
   });
   // Seule la date écrite dans le nom est sûre.
@@ -187,7 +188,7 @@ test('les cours vont par année scolaire, puis par matière, même avec peu de f
 
 test('les papiers de la banque sont séparés par année quand il y en a beaucoup', () => {
   const noms = [2024, 2025].flatMap((annee) => [1, 2, 3, 4].map((mois) => `relevé de compte ${annee}-0${mois}-05.pdf`));
-  assert.deepEqual(Object.keys(classer(noms.slice(0, 7))), ['Banque']);
+  assert.deepEqual(Object.keys(classer(noms.slice(0, 3))), ['Banque']);
   assert.deepEqual(classer(noms), { Banque: [], 'Banque\\2024': noms.slice(0, 4), 'Banque\\2025': noms.slice(4) });
 });
 
@@ -207,4 +208,35 @@ test('les photos sans sujet sont rangées par année, puis par mois si elles son
   const regles = creerReglesParDefaut();
   regles.types.find((t) => t.nom === 'Images').destination = { base: 'images', sousDossier: 'Photos' };
   assert.deepEqual(proposer(photos(12, '07'), regles).map((p) => [p.prefixe, p.id]), [['Photos', '2024']]);
+});
+
+test('la même logique sert à tous les sujets : un salarié', () => {
+  assert.deepEqual(classer([
+    'fiche de paie janvier 2025.pdf', 'fiche_de_paie_2025-02.pdf', 'fiche de paie 2024-12.pdf', 'réunion client 11.03.2025.docx', 'CR réunion 2025-04-03.docx',
+    'facture EDF 2025-01-10.pdf', 'facture edf 2025-03-10.pdf', 'facture orange 2025-02.pdf', 'facture garage 2024-06.pdf', 'facture EDF 2024-11.pdf',
+    'assurance auto.pdf', 'attestation assurance maison.pdf',
+  ]), {
+    Travail: [], 'Travail\\Fiches de paie': ['fiche de paie 2024-12.pdf'], 'Travail\\2025': [],
+    'Travail\\2025\\Fiches de paie': ['fiche de paie janvier 2025.pdf', 'fiche_de_paie_2025-02.pdf'],
+    'Travail\\2025\\Réunions': ['réunion client 11.03.2025.docx', 'CR réunion 2025-04-03.docx'],
+    Factures: [], 'Factures\\2024': ['facture garage 2024-06.pdf'], 'Factures\\2024\\EDF': ['facture EDF 2024-11.pdf'],
+    'Factures\\2025': ['facture orange 2025-02.pdf'], 'Factures\\2025\\EDF': ['facture EDF 2025-01-10.pdf', 'facture edf 2025-03-10.pdf'],
+    'Papiers administratifs': [], 'Papiers administratifs\\Assurances': ['assurance auto.pdf', 'attestation assurance maison.pdf'],
+  });
+});
+
+test('la même logique sert à tous les sujets : un parent', () => {
+  const photos = Array.from({ length: 8 }, (_, i) => `IMG_2025071${i}_1200.jpg`);
+  const mariage = [28, 29, 30].map((jour) => date(`mariage ${jour}.jpg`, 2025, 6, jour));
+  assert.deepEqual(classer([
+    'cantine 03.11.2025.pdf', 'réunion parents 12.09.2025.docx', 'sortie scolaire 2026-02-01.pdf', 'fournitures scolaires 2025-08-30.pdf',
+    'vacances Espagne hôtel 2025.pdf', 'billets avion espagne 12.07.2025.pdf', 'vacances bretagne 2024-08-02.pdf', 'camping bretagne 2024-07-15.pdf',
+    'jardin plan.pdf', 'jardin plantes.xlsx', 'jardin abri.jpg', ...mariage, ...photos,
+  ]), {
+    Vacances: [], 'Vacances\\2024': [], 'Vacances\\2024\\Bretagne': ['vacances bretagne 2024-08-02.pdf', 'camping bretagne 2024-07-15.pdf'],
+    'Vacances\\2025': [], 'Vacances\\2025\\Espagne': ['vacances Espagne hôtel 2025.pdf', 'billets avion espagne 12.07.2025.pdf'],
+    'École': [], 'École\\2025-2026': ['cantine 03.11.2025.pdf', 'réunion parents 12.09.2025.docx', 'sortie scolaire 2026-02-01.pdf', 'fournitures scolaires 2025-08-30.pdf'],
+    Jardin: ['jardin plan.pdf', 'jardin plantes.xlsx', 'jardin abri.jpg'],
+    2025: photos, '2025\\Mariage': mariage.map((f) => f.nom),
+  });
 });

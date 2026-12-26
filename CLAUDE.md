@@ -31,8 +31,8 @@ Tribio est une application Windows (Electron) qui range les fichiers selon des r
 
 ## GitHub
 
-- Dépôt privé "tribio" sur le compte remipoulet-dev.
+- Dépôt "tribio" sur le compte remipoulet-dev, rendu public par Rémi le 27 décembre 2026. Tout y est donc visible : jamais de vrai nom de fichier, de capture ou d'adresse d'une personne.
 - Email Git : 374028725+remipoulet-dev@users.noreply.github.com, jamais l'adresse d'école. À régler avant le premier commit.
 - Après chaque étape : mettre à jour `SUIVI.md`, commit et push.
 - Jamais de `push --force`, ni de mot de passe, clé ou fichier `.env` dans Git.
-- Demander avant de rendre le dépôt public, d'inviter quelqu'un ou de supprimer quelque chose.
+- Demander avant d'inviter quelqu'un ou de supprimer quelque chose.
