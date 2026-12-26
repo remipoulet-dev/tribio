@@ -16,25 +16,23 @@ function trouverType(nom, types) {
   return types.find(({ extensions }) => contientExtension(extensions, nom));
 }
 
-// Priorité : exceptions, puis mot dans le nom, puis type.
-function choisirRegle(nom, regles) {
+// Priorité : exceptions, puis mot dans le nom, puis famille acceptée, puis type.
+// « famille » : { destination, id, mot, parDate } si ce fichier fait partie d'une famille.
+function choisirRegle(nom, regles, famille) {
   const { exceptions, mots, types } = regles;
   if (exceptions.noms.some((n) => memeNom(n, nom)) || contientExtension(exceptions.extensions, nom)) {
     return { laisser: 'exception' };
   }
-  const parType = trouverType(nom, types);
-  // « Ne pas bouger » ce type l'emporte sur les familles, mais pas sur les mots choisis par l'utilisateur.
-  const typeBloque = parType?.destination === null;
-  const parMot = mots.find(({ mot, famille }) => contientMot(nom, mot) && !(typeBloque && famille !== undefined));
-  if (parMot) {
-    // Une famille acceptée est une règle par mot qui porte en plus le nom de sa famille.
-    const regle = parMot.famille === undefined
-      ? { par: 'mot', valeur: parMot.mot }
-      : { par: 'famille', valeur: parMot.mot, famille: parMot.famille };
-    return { destination: parMot.destination, regle };
-  }
+  const parMot = mots.find(({ mot }) => contientMot(nom, mot));
+  if (parMot) return { destination: parMot.destination, regle: { par: 'mot', valeur: parMot.mot } };
 
-  if (typeBloque) return { laisser: 'type-bloque' };
+  // « Ne pas bouger » ce type l'emporte sur les familles, mais pas sur les mots choisis par l'utilisateur.
+  const parType = trouverType(nom, types);
+  if (parType?.destination === null) return { laisser: 'type-bloque' };
+  if (famille) {
+    const { destination, id, mot, parDate = false } = famille;
+    return { destination, regle: { par: 'famille', valeur: mot, famille: id, parDate } };
+  }
   if (parType) return { destination: parType.destination, regle: { par: 'type', valeur: parType.nom } };
 
   return { laisser: 'type-inconnu' };
@@ -45,13 +43,14 @@ function choisirRegle(nom, regles) {
  *
  * fichiers : [{ dossier, nom, taille, estDossier, estLien, estCache, estSysteme }]
  * regles : voir regles-par-defaut.js
+ * familles : Map « chemin du fichier » → famille acceptée (voir choisirRegle)
  * dossiers : emplacements donnés par Windows (images, documents, videos, musique, telechargements)
  * nomsExistants : fonction qui donne les noms déjà présents dans un dossier de destination,
  *   ou null si ce dossier ne peut pas être lu (ses fichiers restent alors en place)
  *
  * Renvoie { deplacements, laisses }. Chaque fichier reçu est dans l'une des deux listes.
  */
-function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
+function preparerRangement({ fichiers, regles, familles = new Map(), dossiers, nomsExistants }) {
   const deplacements = [];
   const laisses = [];
   const nomsPrisParDossier = new Map();
@@ -81,7 +80,7 @@ function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
     const protection = raisonDeProteger(fichier, contenuParDossier.get(cle(dossier)));
     if (protection) { laisser(protection); continue; }
 
-    const choix = choisirRegle(nom, regles);
+    const choix = choisirRegle(nom, regles, familles.get(chemin.join(dossier, nom)));
     if (choix.laisser) { laisser(choix.laisser); continue; }
 
     const dossierFinal = dossierDeDestination(choix.destination, dossiers);

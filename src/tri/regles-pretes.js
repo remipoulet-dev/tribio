@@ -2,6 +2,7 @@
 const { win32: chemin } = require('node:path');
 const { contientMot, decouper, enMots, simplifier } = require('./noms');
 const { aDuSens, estNombre } = require('./familles');
+const { estPrenom } = require('./prenoms');
 
 const REGLES_PRETES = [
   { nom: 'Factures', exemple: 'facture-edf.pdf', mots: ['facture', 'reçu'], destination: { base: 'documents', sousDossier: 'Factures' } },
@@ -13,7 +14,7 @@ const REGLES_PRETES = [
   {
     nom: 'Cours et devoirs', exemple: 'cours-maths.pdf',
     mots: ['cours', 'devoir', 'exposé', 'révision'],
-    destination: { base: 'documents', sousDossier: 'Études' },
+    destination: { base: 'documents', sousDossier: 'Cours' },
   },
   {
     nom: 'CV et lettres de motivation', exemple: 'CV_2026.pdf',
@@ -70,8 +71,10 @@ function listerRegles(fichiers, regles) {
 }
 
 // Le premier mot du nom qui veut dire quelque chose : « IMG_mariage_12.jpg » → « mariage ».
+// Un prénom seulement s'il n'y a rien d'autre.
 function motPropose(nom) {
-  return decouper(chemin.parse(nom).name).find((mot) => aDuSens(simplifier(mot)) && !estNombre(mot)) ?? '';
+  const mots = decouper(chemin.parse(nom).name).filter((mot) => aDuSens(simplifier(mot)) && !estNombre(mot));
+  return mots.find((mot) => !estPrenom(simplifier(mot))) ?? mots[0] ?? '';
 }
 
 module.exports = { nomsTrouves, listerRegles, motPropose };

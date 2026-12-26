@@ -15,7 +15,7 @@ const contenu = () => Object.fromEntries(fs.readdirSync(racine, { recursive: tru
   .map((nom) => [nom.replaceAll('\\', '/'), fs.readFileSync(path.join(racine, nom), 'utf8')]));
 const avant = contenu();
 // Sous Windows, « cache.pdf » est un fichier caché : il ne doit pas être proposé.
-const total = process.platform === 'win32' ? 21 : 22;
+const total = process.platform === 'win32' ? 26 : 27;
 
 const pause = (ms) => new Promise((suite) => { setTimeout(suite, ms); });
 
@@ -87,9 +87,10 @@ async function verifier(page) {
   await dansLaPage("document.getElementById('tout-ouvrir').click()");
   const apercu = await texte();
   for (const attendu of [
-    'Documents > Vacances', "Documents > Recherche d'emploi", 'Documents > Études', 'Documents > Factures',
+    'Documents > Vacances', "Documents > Recherche d'emploi", 'Documents > Cours > Anglais', 'Documents > Cours > Histoire-géo', 'Documents > Papiers administratifs > Attestations et justificatifs', 'Documents > Factures',
     'deviendra « photo (1).jpg »', 'Téléchargement en cours', 'Raccourci', 'Type inconnu', `${total} fichiers cochés sur ${total}`,
   ]) assert.ok(apercu.includes(attendu), `Absent de l'aperçu : ${attendu}\n${apercu}`);
+  assert.ok(!apercu.includes('Documents > Camille'), 'Un prénom a donné un dossier');
   assert.ok(!apercu.includes('au-fond.jpg'), 'Un sous-dossier a été fouillé');
   if (process.platform === 'win32') assert.ok(!apercu.includes('cache.pdf'), 'Un fichier caché est proposé');
   assert.ok(!apercu.includes("n'a pas donné assez d'informations"), apercu);
