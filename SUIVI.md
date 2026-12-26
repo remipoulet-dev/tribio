@@ -88,13 +88,10 @@
 - Nouveau design dans l'esprit de Windows 11, avec la police de Windows : liste compacte, détails du dossier à droite, barre d'état en bas.
 - Icônes de fichiers en couleur, dossiers illustrés et barre de place.
 - « Développé par Rémi Poulet-Denecque » en haut du menu, visible sur tous les écrans.
+- Nouveau logo « Trois dossiers », dans `src/interface/logo.svg`.
 
 **À savoir**
 
 - « Ne pas bouger » l'emporte sur les familles, mais pas sur une règle par mot.
 - Les règles choisies s'appliquent aussi en mode automatique.
-
-**À prévoir**
-
-- Le nouveau logo, quand il sera choisi : remplacer `src/interface/logo.svg`.
 - Étape 6 : thème clair, guide et icône, d'après la maquette.
