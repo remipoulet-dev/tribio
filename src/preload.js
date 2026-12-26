@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('tribio', {
   analyser: (choix) => ipcRenderer.invoke('tribio:analyser', choix),
   apercu: (choix) => ipcRenderer.invoke('tribio:apercu', choix),
-  ranger: (coches, aJeter) => ipcRenderer.invoke('tribio:ranger', coches, aJeter),
+  ranger: (coches, aJeter, enJeu) => ipcRenderer.invoke('tribio:ranger', coches, aJeter, enJeu),
   changerEssai: (essai) => ipcRenderer.invoke('tribio:changer-essai', essai),
   ouvrirEssai: () => ipcRenderer.invoke('tribio:ouvrir-essai'),
   reproposer: (source) => ipcRenderer.invoke('tribio:reproposer', source),

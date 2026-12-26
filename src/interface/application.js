@@ -62,8 +62,14 @@ async function analyser() {
   etat.aJeter = new Set([...etat.aJeter].filter((source) => encoreProposes.has(source)));
 }
 
-const ranger = () => demander(async () => {
-  const resultat = await window.tribio.ranger(aRanger().filter(estCoche).map((d) => d.source), [...etat.aJeter]);
+// Range un seul dossier de l'aperçu, ou tout (avec la Corbeille) si aucun n'est précisé.
+const ranger = (groupe) => demander(async () => {
+  const liste = groupe?.liste ?? aRanger();
+  const resultat = await window.tribio.ranger(
+    liste.filter(estCoche).map((d) => d.source),
+    groupe ? [] : [...etat.aJeter],
+    groupe && liste.map((d) => d.source),
+  );
   const faits = [
     resultat.ranges > 0 ? pluriel(resultat.ranges, 'fichier rangé', 'fichiers rangés') : null,
     resultat.jetes > 0 ? `${resultat.jetes} à la Corbeille` : null,
@@ -74,9 +80,11 @@ const ranger = () => demander(async () => {
     lot: resultat.ranges > 0 ? resultat.lot : null,
     laisses: resultat.laisses,
   };
-  etat.ouverts = null;
-  Object.values(etat.choix).forEach((choix) => { delete choix.active; }); // les refus sont retenus, voir refus.js
-  etat.decoches.clear();
+  if (!groupe) {
+    etat.ouverts = null;
+    Object.values(etat.choix).forEach((choix) => { delete choix.active; }); // les refus sont retenus, voir refus.js
+  }
+  cocher(liste, true);
   await analyser();
   etat.bilan.faits = etat.historique.find((lot) => lot.id === resultat.lot)?.elements.filter((e) => e.etat === 'fait') ?? [];
 }).then(() => window.scrollTo(0, 0));
@@ -516,8 +524,8 @@ function restent(laisses) {
 
 function texteRanger(coches, jetes) {
   if (etat.occupe) return 'Un instant';
-  if (jetes === 0) return coches > 0 ? `Ranger ${fichiers(coches)}` : 'Ranger';
-  return coches > 0 ? `Ranger ${coches}, jeter ${jetes}` : `Mettre ${fichiers(jetes)} à la Corbeille`;
+  if (jetes === 0) return coches > 0 ? `Tout ranger (${fichiers(coches)})` : 'Tout ranger';
+  return coches > 0 ? `Tout ranger (${coches}) et jeter (${jetes})` : `Mettre ${fichiers(jetes)} à la Corbeille`;
 }
 
 // ----- Le fichier montré en grand, à gauche
@@ -595,8 +603,8 @@ function groupeApercu(groupe, ouverts) {
         el('span', { className: 'nom' }, trajet(enListe(departs), groupe.nom), el('small', {}, ouvert ? groupe.raison : noms)),
         el('small', { className: 'nombre' }, `${fichiers(groupe.liste.length)}, ${poids(groupe.liste)}`),
         icone(ouvert ? 'haut' : 'bas', 14))),
-    ouvert && famille ? el('div', { className: 'renommer' },
-      el('label', {}, el('small', {}, 'Nom du dossier'), el('input', {
+    ouvert ? el('div', { className: 'renommer' },
+      famille ? el('label', {}, el('small', {}, 'Nom du dossier'), el('input', {
         type: 'text',
         id: `nom-${famille.id}`,
         className: 'champ',
@@ -604,8 +612,15 @@ function groupeApercu(groupe, ouverts) {
         maxLength: 80,
         disabled: etat.occupe,
         onchange: (e) => changerFamille(famille, { nom: e.target.value }),
-      })),
-      boutonSimple('Ne pas créer ce dossier', () => changerFamille(famille, { active: false }), { id: `couper-${famille.id}` })) : null,
+      })) : null,
+      famille ? boutonSimple('Ne pas créer ce dossier', () => changerFamille(famille, { active: false }), { id: `couper-${famille.id}` }) : null,
+      el('button', {
+        id: `ranger-${groupe.nom}`,
+        type: 'button',
+        className: 'secondaire',
+        disabled: etat.occupe || !groupe.liste.some(estCoche),
+        onclick: () => ranger(groupe),
+      }, 'Ranger ce dossier')) : null,
     ouvert ? groupe.liste.map((d) => ligneFichier(d, coche({
       id: `fichier-${d.source}`,
       checked: estCoche(d),
@@ -635,7 +650,7 @@ function ecranApercu() {
           type: 'button',
           className: 'principal',
           disabled: etat.occupe || (coches === 0 && etat.aJeter.size === 0),
-          onclick: ranger,
+          onclick: () => ranger(),
         }, texteRanger(coches, etat.aJeter.size)))),
     avertissements(),
     el('div', { className: montre ? 'apercu' : '' },

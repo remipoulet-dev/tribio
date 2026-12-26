@@ -189,15 +189,27 @@ async function verifier(page) {
   await attendre(`${pret} && document.getElementById('compte')`);
   const suppressions = await texte();
   assert.ok(suppressions.includes('Copie exacte de photo.jpg'), suppressions);
-  if (process.platform === 'win32') {
+  const jetes = process.platform === 'win32' ? 1 : 0;
+  if (jetes) {
     // Ailleurs, on ne peut pas donner une ancienne date d'arrivée à un fichier.
     assert.ok(suppressions.includes('Installateur ou programme, là depuis 6 mois'), suppressions);
     await dansLaPage("document.querySelector('[id^=\"jeter-\"][id$=\"photo - Copie.jpg\"]').click()");
   }
+  // D'abord un seul dossier : les autres restent proposés, et ce qui y est décoché n'est pas un refus.
+  await dansLaPage("document.getElementById('tout-ouvrir').textContent === 'Tout ouvrir' && document.getElementById('tout-ouvrir').click()");
+  await photographier('apercu-dossier.png');
+  await dansLaPage("document.getElementById('ranger-Documents > Factures').click()");
+  await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers rangés')`);
+  assert.deepEqual(Object.keys(contenu()).filter((nom) => nom.startsWith('Documents/')), ['Documents/Factures/facture-electricite.pdf', 'Documents/Factures/facture-telephone.pdf']);
+  assert.ok((await texte()).includes(`${total - 5} fichiers cochés sur ${total - 4}`) || jetes === 1, await texte());
+  assert.ok(!(await dansLaPage("document.getElementById('bilan').textContent")).includes('laissé'));
+  await dansLaPage("document.querySelector('#bilan button').click()");
+  await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers remis')`);
+  assert.deepEqual(contenu(), avant, "L'annulation d'un seul dossier n'a pas tout remis en place");
+
   await dansLaPage("document.getElementById('ranger').click()");
-  await attendre(`${pret} && document.getElementById('bilan')`);
+  await attendre(`${pret} && document.getElementById('bilan')?.textContent.includes('rangés')`);
   // En moins : un fichier décoché depuis le début, la musique et l'archive.
-  const jetes = process.platform === 'win32' ? 1 : 0;
   const bilan = await dansLaPage("document.getElementById('bilan').textContent");
   assert.ok(bilan.includes(`${total - 3 - jetes} fichiers rangés`), bilan);
   assert.ok(!/restés? en place/.test(bilan), bilan);

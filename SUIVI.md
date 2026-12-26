@@ -108,6 +108,7 @@
 - Icône de la fenêtre, dans `src/icone.ico`.
 - Règles plus simples : des règles prêtes à activer (captures d'écran, cours, CV, vacances, banque), une phrase à compléter, et « Toujours ranger comme ça » à côté d'un fichier de l'aperçu. Chaque règle montre un exemple : « facture-edf.pdf → Documents > Factures ».
 - Aperçu refait : la photo ou le fichier choisi en grand à gauche, et une seule liste à droite, dossier par dossier, avec le trajet de départ à arrivée.
+- « Ranger ce dossier » range un seul dossier de l'aperçu, « Tout ranger » le reste. Les dossiers pas encore rangés ne sont pas des refus.
 - Miniatures des photos, faites par Windows sur le PC. Une photo gardée seulement en ligne (OneDrive) montre une icône, pour ne pas la télécharger.
 - Tribio retient les refus : ce qui est décoché au moment de cliquer sur Ranger n'est plus proposé.
 - Bilan après chaque rangement : fichiers par dossier, et place que libérera la Corbeille.
