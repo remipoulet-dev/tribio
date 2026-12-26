@@ -1,11 +1,11 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 1 faite, à essayer sur un PC Windows. L'étape 2 commencera après accord.
+**Où on en est :** étape 2 faite, en attente d'accord. L'ouverture de la fenêtre reste à essayer sur un PC Windows.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
-| 1 | Projet, dépôt et fenêtre vide qui s'ouvre | Faite, en attente d'accord |
-| 2 | Moteur de tri avec tests, sans rien déplacer | À faire |
+| 1 | Projet, dépôt et fenêtre vide qui s'ouvre | Faite |
+| 2 | Moteur de tri avec tests, sans rien déplacer | Faite, en attente d'accord |
 | 3 | Choix des dossiers et aperçu | À faire |
 | 4 | Rangement réel, historique et annulation | À faire |
 | 5 | Écrans Règles et Options | À faire |
@@ -29,3 +29,23 @@
 **Pas encore vérifié**
 
 - L'ouverture sur un vrai PC Windows.
+
+## Étape 2 (26 décembre 2026)
+
+**Fait**
+
+- Moteur de tri dans `src/tri/` : il reçoit une liste de fichiers et répond où irait chacun, ou pourquoi il reste en place. Il ne lit pas le disque et ne déplace rien.
+- Règles par défaut du cahier des charges, dans `src/tri/regles-par-defaut.js`.
+- Tests dans `test/`, avec des fichiers inventés. Pour les lancer : `npm test`.
+
+**Choix faits, modifiables**
+
+- Un mot est cherché au début des mots du nom, sans tenir compte des majuscules ni des accents : « facture » trouve « Factures_2026.pdf », mais pas « manufacture.pdf ».
+- Une règle par mot s'applique à tous les types, même inconnus.
+- Si plusieurs mots conviennent, le premier de la liste gagne.
+- Si Tribio n'est pas sûr qu'un fichier est normal (caché, système...), il le laisse en place.
+
+**À prévoir**
+
+- Étape 3 : lire les vrais dossiers et demander à Windows quels fichiers sont cachés ou système.
+- Étape 4 : repérer les fichiers ouverts ou bloqués au moment du rangement.
