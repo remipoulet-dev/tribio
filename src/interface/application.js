@@ -413,7 +413,7 @@ const lignesAJeter = () => groupeDeLignes('À supprimer ?', "Rien n'est coché d
 
 // Le volet de droite, comme dans l'Explorateur : ce que contiendra le dossier choisi.
 function volet(groupe) {
-  const famille = etat.apercu.familles.find((f) => f.id === groupe.famille);
+  const famille = etat.apercu.familles.find((f) => f.id === groupe.famille && !f.parRegle);
   return el('aside', { className: 'volet', 'aria-label': `Détails du dossier ${groupe.court}` },
     dossierDuGroupe(groupe, 'grand'),
     el('h2', {}, groupe.court),
@@ -580,7 +580,7 @@ function visionneuse(liste) {
     el('h2', {}, f.nom),
     aRangerIci ? trajet(nomDossier(f.dossier), nomDestination(f.cible)) : trajet(nomDossier(f.dossier), 'Corbeille, si tu le coches'),
     el('small', {}, `${aRangerIci ? pourquoi(f) : pourquoiSupprimer(f)}. ${tailleLisible(f.taille)}.`),
-    aRangerIci && etat.apercu.mode === 'perso' && f.regle.par !== 'mot'
+    aRangerIci && etat.apercu.mode === 'perso' && f.regle.par !== 'mot' && !f.regle.impose
       ? boutonSimple('Toujours ranger comme ça', () => preparerRegle(f), { id: 'faire-regle' }) : null);
 }
 
@@ -597,7 +597,7 @@ const ligneFichier = (f, laCoche, note) => el('div', { className: `fichier ${f.s
 
 function groupeApercu(groupe, ouverts) {
   const ouvert = ouverts.has(groupe.cle);
-  const famille = etat.apercu.mode === 'perso' ? etat.apercu.familles.find((f) => f.id === groupe.famille) : undefined;
+  const famille = etat.apercu.mode === 'perso' ? etat.apercu.familles.find((f) => f.id === groupe.famille && !f.parRegle) : undefined;
   const departs = [...new Set(groupe.liste.map((d) => nomDossier(d.dossier)))];
   const noms = groupe.liste.slice(0, 3).map((d) => d.nom).join(', ') + (groupe.liste.length > 3 ? '…' : '');
   const basculer = () => {

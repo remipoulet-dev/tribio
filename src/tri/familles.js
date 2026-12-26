@@ -15,8 +15,9 @@ const FICHIERS_MINIMUM_THEME = 2; // le sujet est connu : deux fichiers suffisen
 const FICHIERS_MINIMUM_SOUS_DOSSIER = 2;
 const DOCUMENTS_POUR_ETRE_SUR = 3; // à partir de là, le sujet fait partie de la vie de l'utilisateur
 const JOURS_PROCHES = 3; // deux documents du même moment parlent plus souvent du même sujet
-// Un dossier est découpé par date seulement quand il y a beaucoup de fichiers.
-const FICHIERS_POUR_DATER = 8;
+const FICHIERS_POUR_UNE_ANNEE = 4; // dans un sujet connu
+const FICHIERS_POUR_DATER = 8; // dans un dossier trouvé par un mot commun
+const JOURS_D_UN_EVENEMENT = 31;
 const PHOTOS_POUR_DATER = 10;
 const PHOTOS_POUR_LES_MOIS = 20;
 const FICHIERS_MINIMUM_PAR_DATE = 2;
@@ -35,6 +36,7 @@ const MOTS_VAGUES = new Set([
   'brouillon', 'draft', 'download', 'telechargement', 'setup', 'install', 'installer', 'installeur', 'win', 'windows',
   'scanned', 'export', 'test', 'exemple', 'modele', 'dossier', 'page', 'partie', 'numero', 'type', 'liste', 'info', 'infos', 'note', 'notes',
   'microsoft', 'google', 'chrome', 'word', 'excel', 'powerpoint', 'gmail', 'hotmail', 'outlook', 'com', 'www', 'http', 'https',
+  'client', 'duplicata', 'paiement', 'reference', 'ref', 'total', 'mensuel', 'mensuelle', 'annuel', 'annuelle', 'service',
   // Petits mots
   'avant', 'apres', 'entre', 'sous', 'chez', 'tout', 'tous', 'toute', 'toutes', 'autre', 'autres', 'bon', 'bonne', 'rendre', 'faire', 'fait',
   'demande', 'compte', 'jour', 'mois', 'annee', 'date', 'petit', 'petite', 'grand', 'grande', 'blanc', 'blanche', 'noir', 'noire',
@@ -49,7 +51,9 @@ const aDuSens = (mot) => mot.length >= 3 && !MOTS_VAGUES.has(mot);
 const estNombre = (mot) => /^\p{N}+$/u.test(mot);
 
 // « VACANCES » → « Vacances », mais « EDF » reste « EDF ».
+const SIGLES = new Set(['edf', 'gdf', 'sfr', 'sncf', 'ratp', 'caf', 'cpam', 'gmf', 'maif', 'macif', 'maaf', 'lcl', 'bnp', 'usa']);
 function joliMot(mot) {
+  if (SIGLES.has(simplifier(mot))) return mot.toUpperCase();
   if (mot.length <= 4 && mot === mot.toUpperCase()) return mot;
   return mot[0].toUpperCase() + mot.slice(1).toLowerCase();
 }
@@ -136,46 +140,47 @@ function decouperParSujet(famille, sujets) {
   ];
 }
 
+// Trois façons de nommer un dossier d'après la date. Elles renvoient null sans date.
+const PERIODES = {
+  annee: { nommer: (c) => (c.annee === null ? null : String(c.annee)), estSure: (c) => c.anneeSure },
+  scolaire: { nommer: (c) => (c.date === null ? null : anneeScolaire(c.date)), estSure: (c) => c.dateSure },
+  mois: { nommer: (c) => (c.date === null ? null : moisLisible(c.date)), estSure: (c) => c.dateSure },
+};
+
 // Sépare les membres d'une famille en sous-dossiers de date. Ceux qui sont seuls à leur date restent dans la famille.
-function decouperParDate(famille, nommer, minimum = FICHIERS_MINIMUM_PAR_DATE) {
-  const groupes = [...Map.groupBy(famille.membres.filter((m) => m.candidat.date !== null), (m) => nommer(m.candidat.date))]
-    .filter(([, membres]) => membres.length >= minimum)
-    .sort(([a], [b]) => a.localeCompare(b));
-  const places = new Set(groupes.flatMap(([, membres]) => membres));
+function decouperParDate(famille, { nommer, estSure }, minimum = FICHIERS_MINIMUM_PAR_DATE) {
   const { base, prefixe } = famille;
+  const groupes = Map.groupBy(famille.membres, (m) => nommer(m.candidat));
+  const annees = [...groupes].filter(([nom, membres]) => nom !== null && membres.length >= minimum).sort(([a], [b]) => a.localeCompare(b));
+  const places = new Set(annees.flatMap(([, membres]) => membres));
   return [
     { ...famille, membres: famille.membres.filter((m) => !places.has(m)) },
-    ...groupes.map(([nom, membres]) => ({ nom, parent: identifiant(famille), base, prefixe, parDate: true, membres })),
+    ...annees.map(([nom, membres]) => ({
+      nom, parent: identifiant(famille), base, prefixe, parDate: true, membres: membres.map((m) => ({ ...m, dateSure: estSure(m.candidat) })),
+    })),
   ];
 }
 
-// « Banque > 2025 », seulement s'il y a beaucoup de fichiers et plusieurs années.
-function decouperParAnnee(famille) {
-  if (famille.membres.length < FICHIERS_POUR_DATER) return [famille];
-  const decoupee = decouperParDate(famille, (date) => String(date.getFullYear()));
-  return decoupee.length > 2 ? decoupee : [famille];
-}
-
-// Les photos sans sujet : une année par dossier, et des mois si l'année est bien remplie.
-function proposerParDate(candidats) {
-  const familles = [];
-  for (const photos of Map.groupBy(candidats.filter((c) => c.type === 'Images' && c.date !== null), (c) => c.prefixe).values()) {
-    if (photos.length < PHOTOS_POUR_DATER) continue;
-    const { base, prefixe } = photos[0];
-    for (const [annee, membres] of [...Map.groupBy(photos, (c) => c.date.getFullYear())].sort(([a], [b]) => a - b)) {
-      if (membres.length < FICHIERS_MINIMUM_PAR_DATE) continue;
-      const famille = {
-        nom: String(annee), parent: null, base, prefixe, parDate: true, membres: membres.map((candidat) => ({ candidat, mot: null })),
-      };
-      const parMois = membres.length >= PHOTOS_POUR_LES_MOIS ? decouperParDate(famille, moisLisible) : [];
-      familles.push(...(parMois.length > 2 ? parMois : [famille]));
-    }
-  }
-  return familles;
+// Applique à une famille le plan de son sujet : l'année puis la sorte, ou l'inverse (voir themes.js).
+function suivreLePlan(famille, theme) {
+  const plan = theme.plan ?? [];
+  const parAnnee = (f) => {
+    if (!plan.includes('annee') || f.membres.length < (theme.anneeToujours ? 1 : FICHIERS_POUR_UNE_ANNEE)) return [f];
+    return decouperParDate(f, theme.anneeScolaire ? PERIODES.scolaire : PERIODES.annee, theme.anneeToujours ? 1 : FICHIERS_MINIMUM_PAR_DATE);
+  };
+  // Une sorte a son dossier si au moins une fois elle regroupe plusieurs fichiers.
+  const parSorte = (familles) => {
+    const nombres = familles.flatMap((f) => [...Map.groupBy(f.membres, (m) => m.sousDossier)]);
+    const assez = new Set(nombres.filter(([nom, membres]) => nom !== null && membres.length >= FICHIERS_MINIMUM_SOUS_DOSSIER).map(([nom]) => nom));
+    const ordre = (theme.sousDossiers ?? []).map((s) => s.nom);
+    const sortes = [...assez].sort((x, y) => ordre.indexOf(x) - ordre.indexOf(y));
+    return familles.flatMap((f) => decouperParSujet(f, sortes));
+  };
+  return plan[0] === 'sorte' ? parSorte([famille]).flatMap(parAnnee) : parSorte(parAnnee(famille));
 }
 
 // Chaque fichier va au sujet dont son nom parle le plus.
-function proposerParTheme(candidats) {
+function proposerParTheme(candidats, personnes) {
   const surs = new Map(THEMES.map((theme) => [
     theme, candidats.filter((c) => c.base === 'documents' && lireSujet(c, theme, false)?.sur),
   ]));
@@ -184,55 +189,121 @@ function proposerParTheme(candidats) {
     || surs.get(theme).some((autre) => proches(autre.date, candidat.date, JOURS_PROCHES));
   const parTheme = new Map(THEMES.map((theme) => [theme, []]));
   for (const candidat of candidats) {
-    const lus = THEMES.map((theme) => lireSujet(candidat, theme, estProbable(candidat, theme))).filter((lu) => lu !== null);
+    const { impose } = candidat;
+    const lus = (impose ? [impose.theme] : THEMES).map((theme) => lireSujet(candidat, theme, estProbable(candidat, theme))).filter((lu) => lu !== null);
+    if (impose && lus.length === 0) lus.push({ theme: impose.theme, mot: impose.mot, sousDossier: null });
     if (lus.length === 0) continue;
     const lu = lus.reduce((a, b) => (b.poids > a.poids ? b : a));
     parTheme.get(lu.theme).push({ candidat, mot: lu.mot, sousDossier: lu.sousDossier });
   }
 
   return [...parTheme].filter(([, membres]) => membres.length >= FICHIERS_MINIMUM_THEME).flatMap(([theme, membres]) => {
-    const base = choisirBase(membres.map((m) => m.candidat));
-    const groupes = Map.groupBy(membres, (m) => m.sousDossier);
-    const matieres = (theme.sousDossiers ?? []).filter((s) => (groupes.get(s.nom)?.length ?? 0) >= FICHIERS_MINIMUM_SOUS_DOSSIER).map((s) => s.nom);
-    const famille = { nom: theme.nom, parent: null, base, membres };
-    // Les cours : l'année scolaire d'abord, puis la matière. Sans date, directement la matière.
-    if (theme.anneeScolaireDAbord) return decouperParDate(famille, anneeScolaire, 1).flatMap((f) => decouperParSujet(f, matieres));
-    return decouperParSujet(famille, matieres).flatMap((f) => (theme.parAnnee ? decouperParAnnee(f) : [f]));
+    if (theme.motsCommuns) nommerParMotCommun(membres, theme, personnes);
+    const candidatsDuTheme = membres.map((m) => m.candidat);
+    const parRegle = candidatsDuTheme.some((c) => c.impose);
+    const base = parRegle ? 'documents' : choisirBase(candidatsDuTheme);
+    return suivreLePlan({ nom: theme.nom, parent: null, base, parRegle, membres }, theme);
   });
 }
 
-function proposerParMotCommun(candidats, dejaPris, personnes) {
-  const assezGrande = (e) => e.fichiers.size >= FICHIERS_MINIMUM;
-  let expressions = [...releverExpressions(candidats, personnes).values()]
-    .filter((e) => assezGrande(e));
-  const retirer = (membres) => {
-    for (const expression of expressions) membres.forEach((c) => expression.fichiers.delete(c));
-    expressions = expressions.filter(assezGrande);
-  };
-  retirer(dejaPris);
+// « facture edf 1 » et « facture edf 2 » vont dans « Factures > EDF » : le mot commun donne la sorte.
+function nommerParMotCommun(membres, theme, personnes) {
+  const ignores = new Set([...personnes, ...theme.mots.flatMap((mot) => [mot, `${mot}s`]).flatMap((mot) => mot.split(' '))]);
+  const parCandidat = new Map(membres.map((m) => [m.candidat, m]));
+  for (const groupe of regrouperParMotCommun([...parCandidat.keys()], ignores, FICHIERS_MINIMUM_SOUS_DOSSIER)) {
+    for (const candidat of groupe.candidats) Object.assign(parCandidat.get(candidat), { sousDossier: groupe.titre, mot: groupe.cle });
+  }
+}
 
-  const familles = [];
+// Renvoie [{ titre, cle, candidats }], la plus grande famille d'abord. Un fichier n'est que dans une seule.
+function regrouperParMotCommun(candidats, ignores, minimum) {
+  let expressions = [...releverExpressions(candidats, ignores).values()].filter((e) => e.fichiers.size >= minimum);
+  const groupes = [];
   while (expressions.length > 0) {
-    // La plus grande famille d'abord ; à égalité, le nom le plus précis.
-    const choisie = expressions.reduce((a, b) => {
+    // À égalité, le nom le plus précis.
+    const { titre, cle, fichiers } = expressions.reduce((a, b) => {
       const ecart = b.fichiers.size - a.fichiers.size || b.cle.length - a.cle.length;
       return ecart > 0 ? b : a;
     });
-    const membres = [...choisie.fichiers];
-    familles.push({
-      nom: choisie.titre, parent: null, base: choisirBase(membres), membres: membres.map((candidat) => ({ candidat, mot: choisie.cle })),
-    });
-    retirer(membres);
+    const pris = [...fichiers];
+    groupes.push({ titre, cle, candidats: pris });
+    for (const expression of expressions) pris.forEach((c) => expression.fichiers.delete(c));
+    expressions = expressions.filter((e) => e.fichiers.size >= minimum);
   }
-  return familles;
+  return groupes;
+}
+
+// Les projets, loisirs et événements : Tribio ne les connaît pas, mais leurs fichiers partagent un mot.
+function proposerParMotCommun(candidats, personnes) {
+  return regrouperParMotCommun(candidats, personnes, FICHIERS_MINIMUM).map(({ titre, cle, candidats: pris }) => ({
+    nom: titre, parent: null, base: choisirBase(pris), membres: pris.map((candidat) => ({ candidat, mot: cle })),
+  }));
+}
+
+// S'il y a beaucoup de fichiers sur plusieurs années : « Chorale > 2025 ».
+function decouperSiLongue(famille) {
+  if (famille.membres.length < FICHIERS_POUR_DATER) return [famille];
+  const decoupee = decouperParDate(famille, PERIODES.annee);
+  return decoupee.length > 2 ? decoupee : [famille];
 }
 
 /**
- * Renvoie une liste de propositions : [{ id, nom, parent, base, prefixe, parDate, membres: [{ fichier, mot, dateSure }] }]
+ * Les photos : l'année, puis l'événement (« 2025 > Mariage »), et les mois pour les autres si l'année est bien remplie.
+ * evenements : familles faites seulement de photos ; seules : photos sans sujet
+ */
+function rangerPhotos(evenements, seules) {
+  const datees = seules.filter((c) => c.date !== null);
+  const nombre = evenements.reduce((total, e) => total + e.membres.length, datees.length);
+  if (nombre < PHOTOS_POUR_DATER) return evenements.flatMap(decouperSiLongue);
+
+  const annees = new Map(); // « Photos|2025 » → { base, prefixe, annee, seules, evenements }
+  const ouvrir = ({ base, prefixe }, annee) => {
+    const cle = `${base}|${prefixe}|${annee}`;
+    if (!annees.has(cle)) annees.set(cle, { base, prefixe, annee, seules: [], evenements: [] });
+    return annees.get(cle);
+  };
+  datees.forEach((c) => ouvrir(c, c.date.getFullYear()).seules.push(c));
+  const restent = [];
+  for (const evenement of evenements) {
+    // Un événement dure peu : il garde l'année de son début, même s'il passe le 1er janvier.
+    const dates = evenement.membres.map((m) => m.candidat.date).filter((date) => date !== null).sort((a, b) => a - b);
+    if (dates.length > 0 && proches(dates[0], dates.at(-1), JOURS_D_UN_EVENEMENT)) {
+      ouvrir(evenement.membres[0].candidat, dates[0].getFullYear()).evenements.push(evenement);
+    } else restent.push(evenement);
+  }
+
+  return [
+    ...restent.flatMap(decouperSiLongue),
+    ...[...annees.values()].sort((a, b) => a.annee - b.annee).flatMap(({ base, prefixe, annee, seules: libres, evenements: dedans }) => {
+      if (libres.length < FICHIERS_MINIMUM_PAR_DATE && dedans.length === 0) return [];
+      const famille = {
+        nom: String(annee), parent: null, base, prefixe, parDate: true, membres: libres.map((candidat) => ({ candidat, mot: null, dateSure: candidat.dateSure })),
+      };
+      const parMois = libres.length >= PHOTOS_POUR_LES_MOIS ? decouperParDate(famille, PERIODES.mois) : [];
+      return [
+        ...(parMois.length > 2 ? parMois : [famille]),
+        ...dedans.map((e) => ({ ...e, parent: identifiant(famille), base, prefixe })),
+      ];
+    }),
+  ];
+}
+
+// Une règle de l'utilisateur mène au dossier d'un sujet connu (« facture » → Factures) : on suit la règle,
+// en ajoutant les sous-dossiers du sujet.
+function sujetDeLaRegle({ destination, regle }) {
+  const theme = THEMES.find((t) => destination.base === 'documents' && destination.sousDossier === t.nom);
+  return theme ? { theme, mot: regle.valeur } : null;
+}
+
+/**
+ * Renvoie une liste de propositions : [{ id, nom, parent, base, prefixe, parDate, parRegle,
+ *   membres: [{ fichier, mot, dateSure, impose }] }]
  * « parent » : l'identifiant du dossier qui contient ce sous-dossier, ou null. Ce dossier est aussi dans la liste,
  *   même quand tous ses fichiers vont dans des sous-dossiers.
  * « mot » : ce qui a fait reconnaître le fichier, ou null s'il n'y a que sa date.
  * « dateSure » : la date est écrite dans le nom. Sinon c'est celle du fichier, peut-être celle d'un téléchargement.
+ * « parRegle » et « impose » : une règle par mot envoie déjà ces fichiers dans ce dossier. Tribio ajoute seulement
+ *   des sous-dossiers : « Factures > 2025 ».
  * « prefixe » : le sous-dossier choisi par l'utilisateur pour ce type, où ranger les photos par année.
  * « parDate » : ce dossier est une année ou un mois.
  */
@@ -244,36 +315,49 @@ function proposerFamilles({ fichiers, regles, dossiers, nomsDuCompte = [], maint
     if (raisonDeProteger(fichier, contenuParDossier.get(chemin.resolve(fichier.dossier).toLowerCase()))) continue;
     const choix = choisirRegle(fichier.nom, regles);
     // Les exceptions et les règles déjà choisies par l'utilisateur passent avant.
-    if (choix.laisser === 'exception' || choix.laisser === 'type-bloque' || choix.regle?.par === 'mot') continue;
+    if (choix.laisser === 'exception' || choix.laisser === 'type-bloque') continue;
+    const impose = choix.regle?.par === 'mot' ? sujetDeLaRegle(choix) : null;
+    if (choix.regle?.par === 'mot' && impose === null) continue;
     if (choix.regle?.valeur === 'Installateurs') continue; // « python-3.exe » n'est pas un cours
     // Une adresse email ne dit rien du contenu.
     const mots = decouper(chemin.parse(fichier.nom).name.replace(/\S+@\S+/g, ' '));
     const simples = mots.map(simplifier);
     candidats.push({
-      fichier, mots, simples, texte: simples.join(' '), base: choix.destination?.base ?? null,
+      impose, fichier, mots, simples, texte: simples.join(' '), base: choix.destination?.base ?? null,
       prefixe: choix.destination?.sousDossier ?? '', type: choix.regle?.valeur ?? null,
     });
   }
   const dates = daterFichiers(candidats.map((c) => c.fichier), maintenant);
   for (const candidat of candidats) {
-    const { date, sure } = dates.get(candidat.fichier);
-    Object.assign(candidat, { date, dateSure: sure });
+    const { date, sure, annee, anneeSure } = dates.get(candidat.fichier);
+    Object.assign(candidat, { date, dateSure: sure, annee, anneeSure });
   }
 
-  const parTheme = proposerParTheme(candidats);
-  const dejaPris = parTheme.flatMap((f) => f.membres.map((m) => m.candidat));
   const personnes = reconnaitrePersonnes(candidats.map((c) => c.simples), nomsDuCompte);
-  const parMot = proposerParMotCommun(candidats, dejaPris, personnes);
-  const avecSujet = new Set([...parTheme, ...parMot].flatMap((f) => f.membres.map((m) => m.candidat)));
-  const familles = [...parTheme, ...parMot, ...proposerParDate(candidats.filter((c) => !avecSujet.has(c)))];
+  const sansFamille = (liste, familles) => {
+    const places = new Set(familles.flatMap((f) => f.membres.map((m) => m.candidat)));
+    return liste.filter((c) => !places.has(c) && !c.impose);
+  };
+  const parTheme = proposerParTheme(candidats, personnes);
+  const sansTheme = sansFamille(candidats, parTheme);
+  const parMot = proposerParMotCommun(sansTheme, personnes);
+  const estPhoto = (c) => c.type === 'Images';
+  const { evenements = [], projets = [] } = Object.groupBy(parMot, (f) => (f.membres.every((m) => estPhoto(m.candidat)) ? 'evenements' : 'projets'));
+  const familles = [
+    ...parTheme,
+    ...projets.flatMap(decouperSiLongue),
+    ...rangerPhotos(evenements, sansFamille(sansTheme, parMot).filter(estPhoto)),
+  ];
 
-  const propositions = familles.flatMap(({ nom, parent, base, prefixe = '', parDate = false, membres }) => {
+  const propositions = familles.flatMap(({ nom, parent, base, prefixe = '', parDate = false, parRegle = false, membres }) => {
     const id = identifiant({ nom, parent });
     const dossierFinal = base && dossierDeDestination({ base, sousDossier: chemin.join(prefixe, id) }, dossiers);
     if (!dossierFinal) return [];
     return [{
-      id, nom, parent, base, prefixe, parDate,
-      membres: membres.map(({ candidat, mot }) => ({ fichier: candidat.fichier, mot, dateSure: candidat.dateSure })),
+      id, nom, parent, base, prefixe, parDate, parRegle,
+      membres: membres.map(({ candidat, mot, dateSure = false }) => ({
+        fichier: candidat.fichier, mot, dateSure, impose: candidat.impose !== null,
+      })),
       utile: membres.some((m) => !memeDossier(m.candidat.fichier.dossier, dossierFinal)),
     }];
   });

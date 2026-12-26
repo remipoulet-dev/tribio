@@ -17,21 +17,22 @@ function trouverType(nom, types) {
 }
 
 // Priorité : exceptions, puis mot dans le nom, puis famille acceptée, puis type.
-// « famille » : { destination, id, mot, parDate, anneeProbable } si ce fichier fait partie d'une famille.
+// « famille » : { destination, id, mot, parDate, anneeProbable, impose } si ce fichier fait partie d'une famille.
 function choisirRegle(nom, regles, famille) {
   const { exceptions, mots, types } = regles;
   if (exceptions.noms.some((n) => memeNom(n, nom)) || contientExtension(exceptions.extensions, nom)) {
     return { laisser: 'exception' };
   }
   const parMot = mots.find(({ mot }) => contientMot(nom, mot));
-  if (parMot) return { destination: parMot.destination, regle: { par: 'mot', valeur: parMot.mot } };
+  // Une famille « imposée » précise la règle : « Factures > 2025 » au lieu de « Factures ».
+  if (parMot && !famille?.impose) return { destination: parMot.destination, regle: { par: 'mot', valeur: parMot.mot } };
 
   // « Ne pas bouger » ce type l'emporte sur les familles, mais pas sur les mots choisis par l'utilisateur.
   const parType = trouverType(nom, types);
-  if (parType?.destination === null) return { laisser: 'type-bloque' };
+  if (parType?.destination === null && !famille?.impose) return { laisser: 'type-bloque' };
   if (famille) {
-    const { destination, id, mot, parDate = false, anneeProbable = false } = famille;
-    return { destination, regle: { par: 'famille', valeur: mot, famille: id, parDate, anneeProbable } };
+    const { destination, id, mot, parDate = false, anneeProbable = false, impose = false } = famille;
+    return { destination, regle: { par: 'famille', valeur: mot, famille: id, parDate, anneeProbable, impose } };
   }
   if (parType) return { destination: parType.destination, regle: { par: 'type', valeur: parType.nom } };
 

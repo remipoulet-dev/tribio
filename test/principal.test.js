@@ -104,6 +104,21 @@ test('renommer ou couper un dossier tient compte de ses sous-dossiers', async (t
   assert.deepEqual(ranger({ Cours: { active: false } }), attendu(undefined, undefined));
 });
 
+test('la règle « facture » est suivie, avec des sous-dossiers en plus', () => {
+  const fichiers = ['facture EDF 2025-01.pdf', 'facture EDF 2025-02.pdf', 'facture orange 2025-03.pdf', 'facture 2024-03.pdf'].map((nom) => ({
+    nom, dossier: 'C:\\Faux', taille: 1, estDossier: false, estLien: false, estCache: false, estSysteme: false,
+  }));
+  const ranger = (choix, regles = creerReglesParDefaut()) => construireApercu({
+    fichiers, regles, emplacements: { documents: 'C:\\Documents' }, choix,
+  }).deplacements.map((d) => d.cible.sousDossier);
+  assert.deepEqual(ranger({}), ['Factures\\2025\\EDF', 'Factures\\2025\\EDF', 'Factures\\2025', 'Factures']);
+  assert.deepEqual(ranger({ 'Factures\\2025': { active: false } }), ['Factures', 'Factures', 'Factures', 'Factures']);
+  // La règle passe avant « ne pas bouger les documents », comme avant.
+  const regles = creerReglesParDefaut();
+  regles.types.find((t) => t.nom === 'Documents').destination = null;
+  assert.equal(ranger({}, regles)[0], 'Factures\\2025\\EDF');
+});
+
 test('une règle préparée depuis un dossier daté ne garde pas la date', () => {
   const dossier = 'C:\\Faux';
   const fichiers = [2023, 2024].flatMap((annee) => [1, 2, 3, 4].map((jour) => ({
