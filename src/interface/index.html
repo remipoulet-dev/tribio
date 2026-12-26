@@ -3,14 +3,18 @@
   <head>
     <meta charset="utf-8">
     <!-- Sécurité : seuls les fichiers de Tribio peuvent être chargés, rien depuis Internet. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'">
     <title>Tribio</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
-    <main>
-      <h1>Tribio</h1>
-      <p>La fenêtre fonctionne. Les écrans arriveront aux prochaines étapes.</p>
-    </main>
+    <div class="cote">
+      <div class="marque"><img src="logo.svg" width="40" height="40" alt="">Tribio</div>
+      <nav id="menu" aria-label="Écrans"></nav>
+      <p class="signature">Tout reste sur ton PC, rien n'est envoyé.</p>
+      <p class="signature">Développé par<br><b>Rémi Poulet-Denecque</b></p>
+    </div>
+    <main id="ecran" tabindex="-1"></main>
+    <script type="module" src="application.js"></script>
   </body>
 </html>

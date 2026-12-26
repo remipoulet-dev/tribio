@@ -1,6 +1,9 @@
 // Point de départ de Tribio : ouvre la fenêtre de l'application.
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('node:path');
+const { brancherActions } = require('./principal/actions');
+
+const PAGE = path.join(__dirname, 'interface', 'index.html');
 
 // Tout reste sur le PC : on coupe l'accès au réseau de toute l'application.
 // Sans cela, Electron télécharge par exemple un dictionnaire d'orthographe.
@@ -9,14 +12,15 @@ app.commandLine.appendSwitch('no-proxy-server');
 
 function ouvrirFenetre() {
   const fenetre = new BrowserWindow({
-    width: 1000,
-    height: 700,
+    width: 1200,
+    height: 820,
     minWidth: 720,
     minHeight: 520,
     title: 'Tribio',
-    backgroundColor: '#f6f7f9',
+    backgroundColor: '#0f0e17',
     show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       // Sécurité : la page affichée n'a aucun accès direct au PC.
       contextIsolation: true,
       nodeIntegration: false,
@@ -31,11 +35,12 @@ function ouvrirFenetre() {
 
   // On attend que la page soit prête pour éviter un flash blanc.
   fenetre.once('ready-to-show', () => fenetre.show());
-  fenetre.loadFile(path.join(__dirname, 'interface', 'index.html'));
+  fenetre.loadFile(PAGE);
 }
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  brancherActions(PAGE);
   ouvrirFenetre();
 });
 
