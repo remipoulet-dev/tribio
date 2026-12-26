@@ -65,7 +65,7 @@ async function verifier(page) {
   await dansLaPage("document.getElementById('analyser').click()");
   await attendre(`${pret} && document.getElementById('compte')`);
   assert.ok((await texte()).includes(`${total - 4} fichiers cochés sur ${total}`), await texte());
-  assert.ok(!(await texte()).includes('Dossiers proposés'));
+  assert.ok(!(await dansLaPage("Boolean(document.getElementById('nom-Vacances'))")));
   await dansLaPage("document.getElementById('menu-accueil').click()");
   await dansLaPage(`${carteVacances}.click()`);
 
@@ -77,6 +77,10 @@ async function verifier(page) {
 
   await dansLaPage("document.getElementById('analyser').click()");
   await attendre(`${pret} && document.getElementById('compte')`);
+  // Au départ, un seul dossier est ouvert, et la première photo est montrée en grand.
+  await attendre("document.querySelector('#grande img')?.naturalHeight > 200");
+  await photographier('apercu.png');
+  await dansLaPage("document.getElementById('tout-ouvrir').click()");
   const apercu = await texte();
   for (const attendu of [
     'Documents > Vacances', "Documents > Recherche d'emploi", 'Documents > Études', 'Documents > Factures',
@@ -86,7 +90,12 @@ async function verifier(page) {
   if (process.platform === 'win32') assert.ok(!apercu.includes('cache.pdf'), 'Un fichier caché est proposé');
   assert.ok(!apercu.includes("n'a pas donné assez d'informations"), apercu);
   await attendre("document.querySelectorAll('.fichier .miniature img').length > 2");
-  await photographier('apercu.png');
+  await photographier('apercu-ouvert.png');
+  // Cliquer sur un fichier le montre en grand, sans changer sa coche.
+  const avantClic = await dansLaPage("document.getElementById('compte').textContent");
+  await dansLaPage("document.querySelector('[id^=\"regarder-\"][id$=\"facture-telephone.pdf\"]').click()");
+  assert.ok((await dansLaPage("document.querySelector('.visionneuse').textContent")).includes('facture-telephone.pdf'));
+  assert.equal(await dansLaPage("document.getElementById('compte').textContent"), avantClic);
 
   // Décocher un fichier.
   await dansLaPage("document.querySelector('.fichier .coche').click()");
@@ -102,7 +111,7 @@ async function verifier(page) {
   await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Documents > Été 2026')`);
   await nommer('..\\Ailleurs');
   await attendre(`${pret} && document.getElementById('ecran').textContent.includes("Windows n'accepte pas")`);
-  await dansLaPage("document.getElementById('famille-Vacances').click()");
+  await dansLaPage("document.getElementById('couper-Vacances').click()");
   await attendre(`${pret} && !document.getElementById('ecran').textContent.includes('Documents > Vacances')`);
 
   // Règles : ajouter un mot, puis ne plus bouger la musique.
@@ -113,7 +122,7 @@ async function verifier(page) {
   }`);
   await dansLaPage("document.getElementById('menu-regles').click()");
   await ecrire('mot', 'chorale', 'input');
-  await attendre("document.getElementById('trouves').textContent.startsWith('3 fichiers trouvés : ')");
+  await attendre("document.getElementById('trouves').textContent.startsWith('3 fichiers seront rangés')");
   await photographier('regles.png');
   await ecrire('mot', '', 'input');
   await dansLaPage("document.getElementById('ajouter-mot').click()");
@@ -122,12 +131,13 @@ async function verifier(page) {
   await ecrire('mot-sous', 'Carnet', 'change');
   await dansLaPage("document.getElementById('ajouter-mot').click()");
   await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Documents > Carnet')`);
-  // Une règle prête s'active d'un clic, puis quitte la liste.
+  // Une règle prête s'active d'un clic.
   await dansLaPage("document.getElementById('prete-Captures d\\'écran').click()");
-  await attendre(`${pret} && !document.getElementById("prete-Captures d'écran")`);
+  await attendre(`${pret} && document.getElementById("prete-Captures d'écran").checked`);
   // Une règle préparée depuis un fichier de l'aperçu : rien n'est créé avant le clic.
   await dansLaPage("document.getElementById('menu-apercu').click()");
-  await dansLaPage("[...document.querySelectorAll('.faire-regle')].find((b) => b.ariaLabel.endsWith('chorale-photo.jpg')).click()");
+  await dansLaPage("document.querySelector('[id^=\"regarder-\"][id$=\"chorale-photo.jpg\"]').click()");
+  await dansLaPage("document.getElementById('faire-regle').click()");
   assert.deepEqual(await dansLaPage("['mot', 'mot-base', 'mot-sous'].map((id) => document.getElementById(id).value)"), ['chorale', 'documents', 'Chorale']);
   assert.ok(!(await texte()).includes('« chorale »'));
   await ecrire('mot', '', 'input');
