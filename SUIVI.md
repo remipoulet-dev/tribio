@@ -36,6 +36,7 @@
 
 - Moteur de tri dans `src/tri/` : il reçoit une liste de fichiers et répond où irait chacun, ou pourquoi il reste en place. Il ne lit pas le disque et ne déplace rien.
 - Règles par défaut du cahier des charges, dans `src/tri/regles-par-defaut.js`.
+- Propositions de dossiers par famille (`src/tri/familles.js`) : si au moins 3 fichiers partagent un mot, par exemple « vacances », Tribio propose un dossier à ce nom.
 - Tests dans `test/`, avec des fichiers inventés. Pour les lancer : `npm test`.
 
 **Choix faits, modifiables**
@@ -44,8 +45,11 @@
 - Une règle par mot s'applique à tous les types, même inconnus.
 - Si plusieurs mots conviennent, le premier de la liste gagne.
 - Si Tribio n'est pas sûr qu'un fichier est normal (caché, système...), il le laisse en place.
+- Les familles sont repérées par les noms seulement : Tribio n'ouvre pas les fichiers et ne regarde que les dossiers choisis, sans les sous-dossiers.
+- Une proposition acceptée devient une règle par mot, modifiable comme les autres.
 
 **À prévoir**
 
+- Étape 3 : montrer les propositions de familles, à accepter ou refuser, avant l'aperçu.
 - Étape 3 : lire les vrais dossiers et demander à Windows quels fichiers sont cachés ou système.
 - Étape 4 : repérer les fichiers ouverts ou bloqués au moment du rangement.

@@ -91,4 +91,4 @@ function preparerRangement({ fichiers, regles, dossiers, nomsExistants }) {
   return { deplacements, laisses };
 }
 
-module.exports = { preparerRangement };
+module.exports = { choisirRegle, preparerRangement };

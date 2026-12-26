@@ -15,17 +15,24 @@ function memeDossier(a, b) {
   return memeNom(chemin.resolve(a), chemin.resolve(b));
 }
 
-// Découpe un texte en mots sans accents ni majuscules : « MaFacture_Été2026 » → « ma facture ete 2026 ».
-function enMots(texte) {
+// Découpe un texte en mots : « MaFacture_Été2026 » → ['Ma', 'Facture', 'Été', '2026'].
+function decouper(texte) {
   return texte
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+    .normalize('NFC')
     .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
     .replace(/(\p{L})(\p{N})/gu, '$1 $2')
     .replace(/(\p{N})(\p{L})/gu, '$1 $2')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .filter((mot) => mot !== '');
+}
+
+// Retire accents et majuscules : « Été » → « ete ».
+function simplifier(mot) {
+  return mot.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+function enMots(texte) {
+  return decouper(texte).map(simplifier).join(' ');
 }
 
 // Le mot doit être au début d'un mot du nom : « facture » est trouvé dans
@@ -46,4 +53,6 @@ function nomLibre(nom, nomsPris) {
   return `${name} (${numero})${ext}`;
 }
 
-module.exports = { extensionDe, memeNom, memeDossier, contientMot, nomLibre };
+module.exports = {
+  extensionDe, memeNom, memeDossier, decouper, simplifier, contientMot, nomLibre,
+};
