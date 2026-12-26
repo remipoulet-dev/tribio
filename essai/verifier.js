@@ -1,5 +1,5 @@
 // « npm run test:fenetre » : ouvre Tribio avec un faux PC, clique, vérifie l'affichage
-// et s'assure qu'aucun fichier n'a bougé. Enregistre deux images dans « captures ».
+// et s'assure qu'aucun fichier n'a bougé. Enregistre des images dans « captures ».
 const { app } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,8 +34,25 @@ async function verifier(page) {
   };
 
   await attendre(`${pret} && document.getElementById('analyser')`);
-  assert.ok((await texte()).startsWith(`${total} fichiers à ranger`), await texte());
-  await photographier('accueil.png');
+
+  // Mode automatique : refuser une carte retire ses fichiers, la reprendre les remet.
+  assert.ok((await texte()).includes(`${total} fichiers choisis dans Bureau et Téléchargements`), await texte());
+  await photographier('accueil-automatique.png');
+  const carteVacances = "document.getElementById('carte-Documents/Vacances')";
+  await dansLaPage(`${carteVacances}.click()`);
+  assert.ok((await texte()).includes(`${total - 4} fichiers choisis`), await texte());
+  await dansLaPage("document.getElementById('analyser').click()");
+  await attendre(`${pret} && document.getElementById('compte')`);
+  assert.ok((await texte()).includes(`${total - 4} fichiers cochés sur ${total}`), await texte());
+  assert.ok(!(await texte()).includes('Familles trouvées'));
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  await dansLaPage(`${carteVacances}.click()`);
+
+  // Mode personnalisé.
+  await dansLaPage("document.getElementById('mode-perso').click()");
+  await attendre(`${pret} && document.getElementById('ajouter')`);
+  assert.ok((await texte()).includes(`${total} fichiers à ranger`), await texte());
+  await photographier('accueil-personnalise.png');
 
   await dansLaPage("document.getElementById('analyser').click()");
   await attendre(`${pret} && document.getElementById('compte')`);
@@ -72,6 +89,7 @@ async function verifier(page) {
   await attendre(`${pret} && document.getElementById('ecran').textContent.includes('Pas surveillé')`);
   const reglages = JSON.parse(fs.readFileSync(path.join(racine, 'Réglages de Tribio', 'reglages.json'), 'utf8'));
   assert.equal(reglages.dossiers.bureau, false);
+  assert.equal(reglages.mode, 'perso');
 
   assert.deepEqual(contenu(), avant, 'Des fichiers ont bougé');
 }

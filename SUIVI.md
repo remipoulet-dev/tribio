@@ -52,6 +52,7 @@
 
 **Fait**
 
+- Deux modes. Automatique : Tribio décrit ce qu'il propose, il n'y a plus qu'à accepter ou décocher. Personnalisé : on choisit les dossiers, les noms et les familles. Les deux passent par l'aperçu.
 - Accueil : dossiers à ranger (Bureau, Téléchargements et ceux qu'on ajoute), nombre de fichiers, dossiers proposés, bouton Analyser.
 - Aperçu : familles à renommer ou à couper, liste « fichier → destination » avec cases à cocher, fichiers laissés en place avec la raison.
 - Style de la maquette, logo choisi et mention « Développé par Rémi Poulet-Denecque ». La police Figtree est incluse dans l'application.
@@ -68,4 +69,5 @@
 **À prévoir**
 
 - Étape 4 : repérer les fichiers ouverts ou bloqués au moment du rangement.
+- Étape 5 : l'écran Règles, pour le mode personnalisé.
 - Étape 6 : thème clair, guide et icône, d'après la maquette.
