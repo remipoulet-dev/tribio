@@ -7,42 +7,80 @@
 //   ou si l'utilisateur a déjà plusieurs documents sûrs sur ce sujet.
 // indices : ne disent pas grand-chose seuls (« chapitre »), mais confirment les mots fragiles.
 // sousDossiers : créés seulement s'ils contiennent plusieurs fichiers. « enDernier » : si aucun autre ne convient.
-// parAnnee : s'il y a beaucoup de fichiers sur plusieurs années, un sous-dossier par année.
-// anneeScolaireDAbord : toujours l'année scolaire, puis le sujet : « Cours > 2024-2025 > Anglais ».
+// motsCommuns : les sortes sont trouvées dans les noms (« facture edf 1 » et « facture edf 2 » → EDF).
+// plan : l'ordre des sous-dossiers. ['annee', 'sorte'] donne « Travail > 2025 > Fiches de paie ».
+//   Une année n'est créée que s'il y a assez de fichiers, sauf avec « anneeToujours ».
+// anneeScolaire : « 2024-2025 » au lieu de « 2025 ».
 const THEMES = [
   {
     nom: 'Vacances',
+    plan: ['annee', 'sorte'],
+    motsCommuns: true,
     mots: ['vacances', 'voyage', 'plage', 'hotel', 'valise', 'camping', 'airbnb', 'billet train', 'billet de train', 'billets train', 'billets de train', 'billet avion', 'billet d avion', 'billets avion', 'billets d avion', 'carte embarquement', 'carte d embarquement'],
   },
   {
     nom: "Recherche d'emploi",
+    plan: ['annee'],
     mots: ['cv', 'curriculum vitae', 'lettre motivation', 'lettre de motivation', 'candidature', 'entretien embauche', 'entretien d embauche', 'offre emploi', 'offre d emploi'],
   },
   {
     nom: 'Travail',
-    parAnnee: true,
-    mots: ['bulletin de paie', 'bulletin paie', 'bulletin de salaire', 'bulletin salaire', 'fiche de paie', 'fiche paie', 'fiches de paie', 'contrat de travail', 'contrat travail', 'arret de travail'],
+    plan: ['annee', 'sorte'],
+    mots: ['arret de travail', 'rapport activite', 'rapport d activite'],
+    indices: ['entreprise', 'employeur', 'salarie', 'collegue', 'client', 'bureau', 'equipe'],
+    sousDossiers: [
+      { nom: 'Fiches de paie', mots: ['bulletin de paie', 'bulletin paie', 'bulletins de paie', 'bulletin de salaire', 'bulletin salaire', 'fiche de paie', 'fiche paie', 'fiches de paie'] },
+      { nom: 'Contrats', mots: ['contrat de travail', 'contrat travail', 'avenant au contrat de travail', 'promesse embauche', 'promesse d embauche'] },
+      { nom: 'Réunions', mots: ['compte rendu de reunion', 'compte rendu reunion', 'cr reunion', 'ordre du jour'], fragiles: ['reunion', 'compte rendu'] },
+      { nom: 'Notes de frais', mots: ['note de frais', 'notes de frais', 'note frais', 'frais professionnel'] },
+      { nom: 'Congés', mots: ['demande de conge', 'demande conge', 'conges payes'], fragiles: ['conge'] },
+      { nom: 'Plannings', mots: ['planning travail', 'planning equipe'], fragiles: ['planning'] },
+    ],
+  },
+  {
+    nom: 'École',
+    plan: ['annee', 'sorte'],
+    anneeScolaire: true,
+    mots: [
+      'cantine', 'periscolaire', 'carnet de correspondance', 'bulletin scolaire', 'fournitures scolaires', 'liste de fournitures', 'sortie scolaire',
+      'parents d eleves', 'parents eleves', 'centre de loisirs', 'creche', 'assistante maternelle', 'reunion parents', 'kermesse',
+    ],
+    motsCommuns: true,
+  },
+  {
+    nom: 'Factures',
+    plan: ['annee', 'sorte'],
+    mots: ['facture', 'invoice'],
+    motsCommuns: true, // les fournisseurs
+  },
+  {
+    nom: 'Achats',
+    plan: ['annee'],
+    mots: ['bon de commande', 'confirmation de commande', 'confirmation commande', 'devis', 'garantie', 'ticket de caisse', 'bon de livraison', 'etiquette retour', 'bon de retour'],
   },
   {
     nom: 'Logement',
+    plan: ['annee'],
     mots: ['loyer', 'bail', 'quittance', 'appartement', 'etat des lieux', 'contrat de location'],
   },
   {
     nom: 'Santé',
+    plan: ['annee'],
     mots: ['ordonnance', 'mutuelle', 'vaccin', 'carte vitale', 'certificat medical', 'prise de sang'],
   },
   {
     nom: 'Banque',
-    parAnnee: true,
+    plan: ['annee'],
     mots: ['releve compte', 'releve de compte', 'releve bancaire', 'rib', 'virement'],
   },
   {
     nom: 'Impôts',
-    parAnnee: true,
+    plan: ['annee'],
     mots: ['impot', 'avis imposition', 'avis d imposition', 'declaration de revenus', 'declaration revenus'],
   },
   {
     nom: 'Voiture',
+    plan: ['annee'],
     mots: ['voiture', 'carte grise', 'controle technique', 'permis de conduire'],
   },
   {
@@ -55,8 +93,10 @@ const THEMES = [
   },
   {
     nom: 'Papiers administratifs',
-    mots: ['formulaire', 'cerfa', 'procuration', 'assurance', 'autorisation', 'dossier inscription', 'dossier d inscription', 'inscription', 'cpam', 'caf'],
+    plan: ['sorte', 'annee'],
+    mots: ['formulaire', 'cerfa', 'procuration', 'autorisation', 'dossier inscription', 'dossier d inscription', 'inscription', 'cpam', 'caf'],
     sousDossiers: [
+      { nom: 'Assurances', mots: ['assurance', 'constat amiable', 'responsabilite civile'] },
       { nom: 'Contrats et conventions', mots: ['contrat', 'convention', 'avenant', 'accord prealable', 'resiliation'] },
       { nom: 'Attestations et justificatifs', mots: ['attestation', 'justificatif', 'justificative', 'certificat'] },
       {
@@ -67,7 +107,9 @@ const THEMES = [
   },
   {
     nom: 'Cours',
-    anneeScolaireDAbord: true,
+    plan: ['annee', 'sorte'],
+    anneeScolaire: true,
+    anneeToujours: true,
     mots: [
       'cours', 'expose', 'revision', 'devoir', 'dissertation', 'interro', 'interrogation', 'controle continu', 'td', 'tp',
       'bts', 'dut', 'baccalaureat', 'cap blanc', 'grand oral', 'fiche de revision', 'fiches de revision',
@@ -112,6 +154,7 @@ const THEMES = [
   },
   {
     nom: 'Documents scannés',
+    plan: ['annee'],
     seulement: 'documents', // pas les photos ni les vidéos
     mots: ['scan', 'scanned', 'scanner', 'numerisation', 'numerise', 'camscanner'],
   },

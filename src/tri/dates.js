@@ -27,6 +27,9 @@ function lireDansLeNom(nom, modifie, maintenant) {
     ?? premiere(/(?<!\d)(\d{1,2})[-_. ](\d{1,2})[-_. ](\d{4})(?!\d)/g, ([j, m, a]) => creerDate(a, m, j, maintenant)) // 16.11.2024
     ?? premiere(/(?<!\d)(\d{2})[-_.](\d{2})[-_.](\d{2})(?![-_.]?\d)/g, ([j, m, a]) => creerDate(2000 + a, m, j, maintenant)); // 16.11.24
   if (complete) return complete;
+  const mois = premiere(/(?<!\d|\d[-_.])(20\d{2})[-_.](0[1-9]|1[0-2])(?!\d|[-_.]\d)/g, ([a, m]) => creerDate(a, m, 1, maintenant)) // 2024-11
+    ?? premiere(/(?<!\d|\d[-_.])(0[1-9]|1[0-2])[-_.](20\d{2})(?!\d|[-_.]\d)/g, ([m, a]) => creerDate(a, m, 1, maintenant)); // 11-2024
+  if (mois) return mois;
   // « 2024-2025 » : une année scolaire, donc une date au milieu de sa première moitié.
   const annees = premiere(/(?<!\d)(20\d{2})[-_/ ](20\d{2})(?!\d)/g, ([a, b]) => (b === a + 1 ? creerDate(a, 11, 1, maintenant) : null));
   if (annees) return annees;
@@ -50,9 +53,16 @@ function lireDansLeNom(nom, modifie, maintenant) {
   return premiere(/(?<![\d.])(\d{2})\.(\d{2})(?![\d]|\.\d)/g, ([j, m]) => sansAnnee(j, m));
 }
 
+// « Vacances 2025 » : une année seule ne donne pas de date, mais elle suffit pour un dossier « 2025 ».
+function lireAnnee(nom, maintenant) {
+  const annees = new Set(chemin.parse(nom).name.match(/(?<!\d)20\d{2}(?!\d)/g));
+  const [annee] = annees;
+  return annees.size === 1 && Number(annee) <= new Date(maintenant).getFullYear() + 1 ? Number(annee) : null;
+}
+
 /**
- * Donne une date à chaque fichier : Map fichier → { date, sure }. « date » est null si rien n'est fiable,
- * « sure » dit si elle est écrite dans le nom.
+ * Donne une date à chaque fichier : Map fichier → { date, sure, annee, anneeSure }.
+ * « date » et « annee » sont null si rien n'est fiable, « sure » dit si c'est écrit dans le nom.
  * Des fichiers copiés tous ensemble (changement de PC) portent la date de la copie : elle ne dit rien.
  */
 function daterFichiers(fichiers, maintenant) {
@@ -64,7 +74,9 @@ function daterFichiers(fichiers, maintenant) {
     const fiable = nombre > 0 && !(nombre >= COPIES_EN_MASSE && nombre > connus.length / 2);
     const modifie = fiable ? new Date(f.modifieLe) : null;
     const ecrite = lireDansLeNom(f.nom, modifie, maintenant);
-    return [f, { date: ecrite ?? modifie, sure: ecrite !== null }];
+    const date = ecrite ?? modifie;
+    const anneeEcrite = ecrite?.getFullYear() ?? lireAnnee(f.nom, maintenant);
+    return [f, { date, sure: ecrite !== null, annee: anneeEcrite ?? date?.getFullYear() ?? null, anneeSure: anneeEcrite !== null }];
   }));
 }
 

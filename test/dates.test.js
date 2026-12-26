@@ -16,6 +16,7 @@ test('la date écrite dans le nom passe avant celle du fichier', () => {
     'Anglais 16.11.2024.docx': '2024-11-16', 'demande_V1_20241105.PDF': '2024-11-5', 'scan_08-03-2025-101500.pdf': '2025-3-8',
     '2024-03-05 notes.txt': '2024-3-5', 'devoir 16.11.24.docx': '2024-11-16', 'IMG_20230714_120000.jpg': '2023-7-14',
     'IMG-20230714-WA0001.jpg': '2023-7-14', 'réunion 21 Avril 2025.docx': '2025-4-21', 'avril 2025.pdf': '2025-4-1',
+    'paie 2024-11.pdf': '2024-11-1', 'paie_03-2025.pdf': '2025-3-1',
     'planning 2023-2024.pdf': '2023-11-1',
   };
   for (const [nom, attendu] of Object.entries(cas)) assert.equal(dater(nom, le(2026, 5, 1)), attendu, nom);
@@ -45,4 +46,9 @@ test('des fichiers copiés tous le même jour n’ont pas de date fiable', () =>
 test('une année scolaire va d’août à juillet', () => {
   assert.equal(anneeScolaire(new Date(2024, 8, 1)), '2024-2025');
   assert.equal(anneeScolaire(new Date(2025, 5, 30)), '2024-2025');
+});
+
+test('une année seule suffit pour un dossier par année', () => {
+  const annee = (nom) => { const f = { nom }; const { annee: a, anneeSure } = daterFichiers([f], MAINTENANT).get(f); return anneeSure ? a : null; };
+  assert.deepEqual(['hôtel 2025.pdf', 'hôtel 2045.pdf', '2024 et 2025.pdf', 'ref 120256.pdf', 'hôtel.pdf'].map(annee), [2025, null, null, null, null]);
 });

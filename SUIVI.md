@@ -139,7 +139,7 @@
 **À faire**
 
 - Essayer l'installateur sur un autre PC. Sur celui de Rémi, il s'installe et analyse les fichiers ; le rangement n'est pas encore confirmé.
-- Choisir comment l'envoyer aux amies : le dépôt est privé, elles ne peuvent pas y télécharger.
+- Envoyer aux amies le lien de [Releases](https://github.com/remipoulet-dev/tribio/releases) : le dépôt est public depuis le 27 décembre 2026.
 - Publier la première version dans Releases, pour avoir un lien durable. En attendant, l'installateur d'essai est joint à chaque essai Windows, dans l'onglet Actions, pendant 90 jours.
 
 ## Tri plus malin (version 0.8.0)
@@ -173,3 +173,18 @@ Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scol
 - Le dépôt doit être public : une clé GitHub dans l'application pourrait être volée. Tant qu'il est privé, Tribio marche normalement mais ne trouve pas de mise à jour.
 - L'adresse du dépôt est dans `package.json`, « build.publish ».
 - Une version sans les mises à jour (0.7 ou 0.8) doit être remplacée une dernière fois à la main.
+
+## La même logique pour tout (version 0.10.0)
+
+**Fait**
+
+- L'année et la sorte servent à tous les sujets, plus seulement aux cours. Travail : « 2025 > Fiches de paie ». Factures : « 2025 > EDF ». Vacances : « 2025 > Espagne ». Papiers administratifs : « Assurances > 2025 ». Photos : « 2025 > Mariage ».
+- Nouveaux sujets : École, Achats, et Travail complété (réunions, notes de frais, congés, plannings).
+- Les projets et loisirs restent trouvés par le mot commun de leurs fichiers.
+- Essayé avec trois profils inventés : élève, salarié, parent.
+
+**À savoir**
+
+- Chaque sujet est décrit dans `src/tri/themes.js` : ses mots, ses sortes et l'ordre de ses sous-dossiers (`plan`). Ajouter un sujet ne demande pas de changer le code.
+- Une année demande au moins 4 fichiers dans le sujet, dont 2 de cette année. Une sorte demande au moins 2 fichiers. Pour les cours, l'année est toujours créée.
+- La règle « facture » reste valable : Tribio ajoute seulement des sous-dossiers.
