@@ -25,4 +25,4 @@ function dossierDeDestination(destination, dossiers) {
   return chemin.join(base, sousDossier);
 }
 
-module.exports = { dossierDeDestination };
+module.exports = { dossierDeDestination, sousDossierValide };

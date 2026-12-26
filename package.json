@@ -9,7 +9,9 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test"
+    "essai": "electron essai/lancer.js",
+    "test": "node --test test/*.test.js",
+    "test:fenetre": "electron essai/verifier.js"
   },
   "devDependencies": {
     "electron": "^45.8.2"
