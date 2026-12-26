@@ -28,7 +28,11 @@ const etat = {
   historique: [],
   brouillon: { mot: '', base: 'documents', sousDossier: '', exception: '' }, // ce qui est en train d'être écrit
   trouves: [], // fichiers concernés par la règle en train d'être écrite
-  typesOuverts: false,
+  reglagesOuverts: false,
+  restentOuverts: false,
+  ouverts: null, // dossiers dépliés dans l'aperçu ; null : seulement le premier
+  regarde: null, // le fichier montré en grand dans l'aperçu
+  grande: { cle: null, adresse: null }, // sa grande image
   etape: 0, // du guide de départ
 };
 
@@ -70,6 +74,7 @@ const ranger = () => demander(async () => {
     lot: resultat.ranges > 0 ? resultat.lot : null,
     laisses: resultat.laisses,
   };
+  etat.ouverts = null;
   Object.values(etat.choix).forEach((choix) => { delete choix.active; }); // les refus sont retenus, voir refus.js
   etat.decoches.clear();
   await analyser();
@@ -130,7 +135,7 @@ async function essayerBrouillon() {
   const trouves = await window.tribio.essayerMots(motsDuBrouillon());
   if (etat.brouillon.mot !== mot) return; // une lettre a été tapée entre-temps
   etat.trouves = trouves;
-  document.getElementById('trouves')?.replaceChildren(texteTrouves());
+  montrerTrouves();
 }
 
 const ajouterMots = (mots, destination, siAccepte) => changerRegles({
@@ -200,6 +205,7 @@ const surveillant = new IntersectionObserver((entrees) => {
   }
 }, { rootMargin: '200px' });
 
+const cleImage = (f) => `${f.source}|${f.modifieLe}`;
 const image = (adresse) => el('img', { src: adresse, alt: '', draggable: false });
 
 async function chargerMiniature(cadre) {
@@ -213,7 +219,7 @@ async function chargerMiniature(cadre) {
 // Une photo se reconnaît à son image, les autres fichiers à leur icône.
 function visuelFichier(f) {
   if (f.type !== 'Images') return iconeFichier(f.nom);
-  const cle = `${f.source}|${f.modifieLe}`;
+  const cle = cleImage(f);
   const adresse = miniatures.get(cle);
   const cadre = el('span', { className: 'miniature', 'aria-hidden': 'true' }, typeof adresse === 'string' ? image(adresse) : iconeFichier(f.nom));
   Object.assign(cadre.dataset, { cle, source: f.source });
@@ -483,32 +489,8 @@ function ecranAccueil() {
 
 // ---------- Aperçu ----------
 
-const ligneFamille = (famille) => el('li', { className: 'ligne' },
-  dossierDessine({ dessin: aUnDessin(famille.id) ? famille.id : 'documents' }),
-  el('input', {
-    type: 'text',
-    id: `nom-${famille.id}`,
-    className: 'champ',
-    value: famille.nom,
-    maxLength: 80,
-    disabled: etat.occupe || !famille.active,
-    'aria-label': `Nom du dossier ${famille.id}`,
-    onchange: (e) => changerFamille(famille, { nom: e.target.value }),
-  }),
-  el('span', { className: 'discret large' }, `${fichiers(famille.nombre)}. Mots repérés : ${famille.mots.join(', ')}`),
-  interrupteur({
-    id: `famille-${famille.id}`,
-    checked: famille.active,
-    'aria-label': `Créer le dossier ${famille.nom}`,
-    onchange: (e) => changerFamille(famille, { active: e.target.checked }),
-  }));
-
-// Une ligne de tableau : coche, icône, nom, dossier de départ, explication, taille.
-const ligneFichier = (balise, premiere, symbole, f, explication, infobulle, action = null) => el(balise, { className: 'fichier', title: infobulle },
-  premiere, symbole, el('b', {}, f.nom),
-  el('span', { className: 'facultatif' }, nomDossier(f.dossier)),
-  el('span', { className: 'explication' }, el('span', {}, explication), action),
-  el('span', { className: 'nombre' }, f.taille === undefined ? '' : tailleLisible(f.taille)));
+// « Bureau → Documents > Vacances »
+const trajet = (depart, arrivee) => el('span', { className: 'trajet' }, el('span', {}, depart), icone('fleche', 12), el('b', {}, arrivee));
 
 const DISCRETS = new Set(['dossier', 'cache-ou-systeme', 'deja-range']);
 
@@ -524,11 +506,12 @@ function restent(laisses) {
     compte('cache-ou-systeme', 'fichier caché ou système', 'fichiers cachés ou système'),
     compte('deja-range', 'fichier déjà au bon endroit', 'fichiers déjà au bon endroit'),
   ].filter(Boolean);
-  return el('section', {},
-    el('h2', {}, 'Restent en place'),
-    visibles.map((f) => ligneFichier('div', el('span'), el('span', { className: 'icone' }, icone('cadenas', 16)), f, raisonLisible(f.raison), undefined,
-      f.raison === 'refuse' ? el('button', { type: 'button', className: 'lien', disabled: etat.occupe, 'aria-label': `Proposer à nouveau ${f.nom}`, onclick: () => reproposer(f.source) }, 'Proposer à nouveau') : null)),
-    autres.length > 0 ? el('p', { className: 'discret note' }, `Tribio ne touche pas non plus à : ${autres.join(', ')}.`) : null);
+  return el('details', { id: 'restent', className: 'carte repli', open: etat.restentOuverts, ontoggle: (e) => { etat.restentOuverts = e.target.open; } },
+    el('summary', { id: 'restent-titre' }, el('b', {}, `Restent en place (${laisses.length})`)),
+    el('ul', {}, visibles.map((f) => el('li', { className: 'reste' },
+      icone('cadenas', 14), el('span', {}, f.nom), el('small', {}, `${nomDossier(f.dossier)}. ${raisonLisible(f.raison)}`),
+      f.raison === 'refuse' ? el('button', { type: 'button', className: 'lien', disabled: etat.occupe, 'aria-label': `Proposer à nouveau ${f.nom}`, onclick: () => reproposer(f.source) }, 'Proposer à nouveau') : null))),
+    autres.length > 0 ? el('small', {}, `Tribio ne touche pas non plus à : ${autres.join(', ')}.`) : null);
 }
 
 function texteRanger(coches, jetes) {
@@ -537,30 +520,112 @@ function texteRanger(coches, jetes) {
   return coches > 0 ? `Ranger ${coches}, jeter ${jetes}` : `Mettre ${fichiers(jetes)} à la Corbeille`;
 }
 
-const boutonRegle = (d) => (etat.apercu.mode === 'perso' && d.regle.par !== 'mot' ? el('button', {
-  type: 'button',
-  className: 'lien faire-regle',
-  disabled: etat.occupe,
-  'aria-label': `Faire une règle à partir de ${d.nom}`,
-  onclick: () => preparerRegle(d),
-}, 'En faire une règle') : null);
+// ----- Le fichier montré en grand, à gauche
 
-function groupeApercu(groupe) {
-  return el('div', {},
-    el('label', { className: 'groupe' },
-      cocheDossier(groupe, { id: `groupe-${groupe.nom}` }),
-      dossierDuGroupe(groupe), el('b', {}, groupe.nom), el('small', {}, `${fichiers(groupe.liste.length)}, ${poids(groupe.liste)}`)),
-    groupe.liste.map((d) => ligneFichier('label', coche({
-      id: `fichier-${d.source}`,
-      checked: estCoche(d),
-      onchange: (e) => { cocher([d], e.target.checked); afficher(); },
-    }), visuelFichier(d), d, pourquoi(d), d.destination, boutonRegle(d))));
+function regarder(source) {
+  etat.regarde = source;
+  afficher();
 }
 
+async function chargerGrande(f) {
+  const cle = cleImage(f);
+  if (etat.grande.cle === cle) return;
+  etat.grande = { cle, adresse: null };
+  const adresse = await window.tribio.miniature(f.source, true).catch(() => null);
+  if (etat.grande.cle !== cle || !adresse) return; // un autre fichier a été choisi entre-temps
+  etat.grande.adresse = adresse;
+  document.getElementById('grande')?.replaceChildren(image(adresse));
+}
+
+function grandeImage(f) {
+  if (f.type !== 'Images') return iconeFichier(f.nom);
+  chargerGrande(f);
+  const petite = miniatures.get(cleImage(f));
+  const adresse = etat.grande.adresse ?? (typeof petite === 'string' ? petite : null);
+  return adresse ? image(adresse) : iconeFichier(f.nom);
+}
+
+function visionneuse(liste) {
+  const f = liste.find((autre) => autre.source === etat.regarde) ?? liste.find((autre) => autre.type === 'Images') ?? liste[0];
+  if (!f) return null;
+  etat.regarde = f.source;
+  const position = liste.indexOf(f);
+  const voisin = (pas, dessin, texte) => el('button', {
+    id: `voisin${pas}`, type: 'button', className: 'secondaire', disabled: !liste[position + pas], 'aria-label': texte, title: texte, onclick: () => regarder(liste[position + pas].source),
+  }, icone(dessin, 14));
+  const aRangerIci = f.cible !== undefined;
+  return el('aside', { className: 'visionneuse', 'aria-label': 'Fichier choisi' },
+    el('div', { id: 'grande', className: f.type === 'Images' ? 'photo' : '' }, grandeImage(f)),
+    el('div', { className: 'defiler' }, voisin(-1, 'gauche', 'Fichier précédent'),
+      el('small', {}, `${position + 1} sur ${liste.length}`), voisin(1, 'droite', 'Fichier suivant')),
+    el('h2', {}, f.nom),
+    aRangerIci ? trajet(nomDossier(f.dossier), nomDestination(f.cible)) : trajet(nomDossier(f.dossier), 'Corbeille, si tu le coches'),
+    el('small', {}, `${aRangerIci ? pourquoi(f) : pourquoiSupprimer(f)}. ${tailleLisible(f.taille)}.`),
+    aRangerIci && etat.apercu.mode === 'perso' && f.regle.par !== 'mot'
+      ? boutonSimple('Toujours ranger comme ça', () => preparerRegle(f), { id: 'faire-regle' }) : null);
+}
+
+// ----- La liste, dossier par dossier
+
+// La coche décide, le reste de la ligne montre le fichier en grand.
+const ligneFichier = (f, laCoche, note) => el('div', { className: `fichier ${f.source === etat.regarde ? 'ouverte' : ''}` },
+  laCoche,
+  el('button', { id: `regarder-${f.source}`, type: 'button', 'aria-pressed': String(f.source === etat.regarde), onclick: () => regarder(f.source) },
+    visuelFichier(f),
+    el('span', { className: 'nom' }, el('span', {}, f.nom), note ? el('small', {}, note) : null),
+    el('small', { className: 'facultatif' }, nomDossier(f.dossier)),
+    el('small', { className: 'nombre' }, tailleLisible(f.taille))));
+
+function groupeApercu(groupe, ouverts) {
+  const ouvert = ouverts.has(groupe.cle);
+  const famille = etat.apercu.mode === 'perso' ? etat.apercu.familles.find((f) => f.id === groupe.famille) : undefined;
+  const departs = [...new Set(groupe.liste.map((d) => nomDossier(d.dossier)))];
+  const noms = groupe.liste.slice(0, 3).map((d) => d.nom).join(', ') + (groupe.liste.length > 3 ? '…' : '');
+  const basculer = () => {
+    etat.ouverts = new Set(ouverts);
+    if (ouvert) etat.ouverts.delete(groupe.cle);
+    else etat.ouverts.add(groupe.cle);
+    afficher();
+  };
+  return el('div', { className: 'carte groupe' },
+    el('div', { className: 'tete' },
+      cocheDossier(groupe, { id: `groupe-${groupe.nom}` }),
+      el('button', { id: `ouvrir-${groupe.cle}`, type: 'button', 'aria-expanded': String(ouvert), onclick: basculer },
+        dossierDuGroupe(groupe),
+        el('span', { className: 'nom' }, trajet(enListe(departs), groupe.nom), el('small', {}, ouvert ? groupe.raison : noms)),
+        el('small', { className: 'nombre' }, `${fichiers(groupe.liste.length)}, ${poids(groupe.liste)}`),
+        icone(ouvert ? 'haut' : 'bas', 14))),
+    ouvert && famille ? el('div', { className: 'renommer' },
+      el('label', {}, el('small', {}, 'Nom du dossier'), el('input', {
+        type: 'text',
+        id: `nom-${famille.id}`,
+        className: 'champ',
+        value: famille.nom,
+        maxLength: 80,
+        disabled: etat.occupe,
+        onchange: (e) => changerFamille(famille, { nom: e.target.value }),
+      })),
+      boutonSimple('Ne pas créer ce dossier', () => changerFamille(famille, { active: false }), { id: `couper-${famille.id}` })) : null,
+    ouvert ? groupe.liste.map((d) => ligneFichier(d, coche({
+      id: `fichier-${d.source}`,
+      checked: estCoche(d),
+      'aria-label': `Ranger ${d.nom}`,
+      onchange: (e) => { cocher([d], e.target.checked); afficher(); },
+    }), d.nom === d.nomFinal ? null : pourquoi(d))) : null);
+}
+
+const dossiersCoupes = () => etat.apercu.familles.filter((f) => !f.active).map((famille) => el('p', { className: 'sous' },
+  el('small', {}, `Tu ne veux pas du dossier ${famille.nom} : ses fichiers vont avec les autres.`),
+  el('button', { id: `remettre-${famille.id}`, type: 'button', className: 'lien', disabled: etat.occupe, onclick: () => changerFamille(famille, { active: true }) }, 'Remettre ce dossier')));
+
 function ecranApercu() {
-  const { mode, familles, laisses, suppressions } = etat.apercu;
+  const { mode, laisses, suppressions } = etat.apercu;
   const deplacements = aRanger();
   const coches = nombreCoches();
+  const groupes = parDestination(deplacements);
+  const ouverts = etat.ouverts ?? new Set(groupes.slice(0, 1).map((g) => g.cle));
+  const toutOuvert = groupes.every((g) => ouverts.has(g.cle));
+  const montre = visionneuse([...groupes.flatMap((g) => g.liste), ...suppressions.filter((s) => !groupes.some((g) => g.liste.some((d) => d.source === s.source)))]);
   return [
     carteBilan(),
     el('div', { className: 'collant' },
@@ -573,23 +638,22 @@ function ecranApercu() {
           onclick: ranger,
         }, texteRanger(coches, etat.aJeter.size)))),
     avertissements(),
-    mode === 'perso' && familles.length > 0 ? el('section', { className: 'carte' },
-      el('h2', {}, 'Dossiers proposés'),
-      el('p', { className: 'discret' }, 'Ces fichiers vont ensemble. Change le nom du dossier si tu veux, ou coupe-le : ses fichiers iront avec les autres.'),
-      el('ul', {}, familles.map(ligneFamille))) : null,
-    deplacements.length > 0 ? el('section', {},
-      el('div', { className: 'entete' },
-        el('div', {}, el('h2', {}, 'À déplacer'),
-          mode === 'perso' ? el('small', {}, 'Passe la souris sur un fichier pour en faire une règle.') : null,
-          el('small', { id: 'compte', role: 'status' }, `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${deplacements.length}`)),
-        boutonSimple(coches > 0 ? 'Tout décocher' : 'Tout cocher', () => { cocher(deplacements, coches === 0); afficher(); }, { id: 'tout' })),
-      parDestination(deplacements).map(groupeApercu))
-      : el('p', { className: 'carte' }, 'Aucun fichier à ranger dans les dossiers choisis.'),
-    suppressions.length > 0 ? el('section', {},
-      el('h2', {}, 'À supprimer ?'),
-      el('small', { className: 'note' }, "Rien n'est coché d'avance. Ce que tu coches ira à la Corbeille de Windows, où tu peux le récupérer."),
-      suppressions.map((s) => ligneFichier('label', cocheJeter(s), visuelFichier(s), s, pourquoiSupprimer(s)))) : null,
-    restent(laisses),
+    el('div', { className: montre ? 'apercu' : '' },
+      montre,
+      el('div', { className: 'liste' },
+        deplacements.length > 0 ? el('section', { className: 'groupes' },
+          el('div', { className: 'entete' },
+            el('small', { id: 'compte', role: 'status' }, `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${deplacements.length}`),
+            boutonSimple(toutOuvert ? 'Tout replier' : 'Tout ouvrir', () => { etat.ouverts = new Set(toutOuvert ? [] : groupes.map((g) => g.cle)); afficher(); }, { id: 'tout-ouvrir' }),
+            boutonSimple(coches > 0 ? 'Tout décocher' : 'Tout cocher', () => { cocher(deplacements, coches === 0); afficher(); }, { id: 'tout' })),
+          groupes.map((g) => groupeApercu(g, ouverts)))
+          : el('p', { className: 'carte' }, 'Aucun fichier à ranger dans les dossiers choisis.'),
+        mode === 'perso' ? dossiersCoupes() : null,
+        suppressions.length > 0 ? el('section', { className: 'carte groupe' },
+          el('h2', {}, 'À supprimer ?'),
+          el('small', {}, "Rien n'est coché d'avance. Ce que tu coches ira à la Corbeille de Windows, où tu peux le récupérer."),
+          suppressions.map((s) => ligneFichier(s, cocheJeter(s), pourquoiSupprimer(s)))) : null,
+        restent(laisses))),
   ];
 }
 
@@ -657,13 +721,21 @@ const formulaire = (surEnvoi, ...contenu) => el('form', {
 
 const boutonAjouter = (id, texte) => el('button', { id, type: 'submit', className: 'secondaire', disabled: etat.occupe }, texte);
 
+// « chorale.pdf → Documents > Chorale » : ce que fait une règle, en vrai.
+const exempleDeRegle = (nom, destination) => el('span', { className: 'exemple' }, iconeFichier(nom), trajet(nom, nomDestination(destination)));
+
 function texteTrouves() {
   const { trouves, brouillon } = etat;
-  if (brouillon.mot.trim() === '') return 'Tu peux écrire plusieurs mots, séparés par des virgules.';
-  if (trouves.length === 0) return "Aucun fichier pour le moment. La règle servira pour les prochains.";
-  const exemples = trouves.slice(0, 3).join(', ');
-  return `${pluriel(trouves.length, 'fichier trouvé', 'fichiers trouvés')} : ${exemples}${trouves.length > 3 ? '…' : ''}`;
+  if (brouillon.mot.trim() === '') return ['Écris un mot : Tribio te montre ici ce que ferait la règle. Pour plusieurs mots, mets des virgules.'];
+  if (trouves.length === 0) return ['Aucun fichier pour le moment. La règle servira pour les prochains.'];
+  return [
+    `${pluriel(trouves.length, 'fichier sera rangé', 'fichiers seront rangés')} comme ça :`,
+    ...trouves.slice(0, 3).map((nom) => exempleDeRegle(nom, brouillon)),
+    trouves.length > 3 ? `et ${trouves.length - 3} de plus` : '',
+  ];
 }
+
+const montrerTrouves = () => document.getElementById('trouves')?.replaceChildren(...texteTrouves());
 
 function carteNouvelleRegle() {
   const { brouillon } = etat;
@@ -673,7 +745,7 @@ function carteNouvelleRegle() {
     () => { Object.assign(brouillon, { mot: '', sousDossier: '' }); etat.trouves = []; },
   );
   return el('section', { className: 'carte' },
-    el('h2', {}, 'Nouvelle règle'),
+    el('h2', {}, 'Crée ta règle'),
     formulaire(creer,
       el('label', {}, el('span', {}, 'Si le nom contient'), el('input', {
         id: 'mot',
@@ -687,39 +759,46 @@ function carteNouvelleRegle() {
         oninput: (e) => { brouillon.mot = e.target.value; essayerBrouillon(); },
       })),
       el('div', { className: 'large' }, el('span', {}, 'alors ranger dans'), choixDestination({
-        id: 'mot', destination: brouillon, surChangement: (destination) => Object.assign(brouillon, destination),
+        id: 'mot', destination: brouillon, surChangement: (destination) => { Object.assign(brouillon, destination); montrerTrouves(); },
       })),
       el('button', { id: 'ajouter-mot', type: 'submit', className: 'principal', disabled: etat.occupe }, 'Créer la règle')),
-    el('small', { id: 'trouves', role: 'status' }, texteTrouves()));
+    el('div', { id: 'trouves', role: 'status' }, texteTrouves()));
 }
 
-const carteReglesPretes = () => (etat.apercu.reglesPretes.length === 0 ? null : el('section', { className: 'carte' },
-  el('h2', {}, 'Prêtes à activer'),
-  el('ul', {}, etat.apercu.reglesPretes.map(({ nom, mots, destination, nombre }) => el('li', { className: 'ligne' },
+function ligneRegle(regle) {
+  const { nom, mots, destination, prete, active, exemple, nombre } = regle;
+  const memes = new Set(mots);
+  const retirer = () => changerRegles({ mots: etat.apercu.regles.mots.filter((r) => !memes.has(r.mot)) });
+  const titre = nom ?? destination.sousDossier ?? nomDestination(destination);
+  return el('li', { className: `ligne regle ${active ? '' : 'eteinte'}` },
     dossierDessine({ dessin: destination.base }),
-    el('span', { className: 'nom', title: `Mots cherchés : ${mots.join(', ')}` }, el('span', {}, nom), el('small', {}, `Dans ${nomDestination(destination)}`)),
-    nombre > 0 ? el('small', {}, pluriel(nombre, 'fichier trouvé', 'fichiers trouvés')) : null,
-    boutonSimple('Activer', () => ajouterMots(mots, destination), { id: `prete-${nom}`, 'aria-label': `Activer la règle ${nom}` }))))));
-
-// Les mots qui vont au même endroit sont montrés ensemble.
-function carteTesRegles() {
-  const { mots } = etat.apercu.regles;
-  const groupes = Map.groupBy(mots, (regle) => nomDestination(regle.destination));
-  return el('section', { className: 'carte' },
-    el('h2', {}, 'Tes règles'),
-    groupes.size === 0 ? el('p', { className: 'discret' }, 'Aucune règle pour le moment.') : null,
-    el('ul', {}, [...groupes].map(([destination, regles]) => el('li', { className: 'ligne' },
-      dossierDessine({ dessin: regles[0].destination.base }),
-      el('span', { className: 'nom' }, el('span', {}, destination),
-        el('small', {}, `Si le nom contient ${regles.map((regle) => `« ${regle.mot} »`).join(' ou ')}`)),
-      boutonSimple('Retirer', () => changerRegles({ mots: mots.filter((regle) => !regles.includes(regle)) }), { 'aria-label': `Retirer la règle vers ${destination}` })))));
+    el('span', { className: 'nom' },
+      el('b', {}, titre),
+      el('small', {}, `Si le nom contient ${mots.slice(0, 3).map((mot) => `« ${mot} »`).join(' ou ')}${mots.length > 3 ? '…' : ''}`),
+      exemple ? exempleDeRegle(exemple, destination) : null),
+    el('small', { className: 'nombre' }, nombre > 0 ? pluriel(nombre, 'fichier trouvé', 'fichiers trouvés') : 'Aucun fichier pour le moment'),
+    prete ? el('label', { className: 'marche' }, el('small', {}, active ? 'Activée' : 'Désactivée'), interrupteur({
+      id: `prete-${nom}`,
+      checked: active,
+      'aria-label': `Règle ${nom}`,
+      onchange: () => (active ? retirer() : ajouterMots(mots, destination)),
+    })) : boutonSimple('Retirer', retirer, { 'aria-label': `Retirer la règle ${titre}` }));
 }
 
-function carteTypes() {
-  const { types } = etat.apercu.regles;
-  return el('details', { id: 'types', className: 'carte', open: etat.typesOuverts, ontoggle: (e) => { etat.typesOuverts = e.target.open; } },
-    el('summary', { id: 'types-titre' }, el('span', { className: 'nom' }, el('b', {}, 'Tout le reste'),
-      el('small', {}, 'Les photos vont dans Images, les PDF dans Documents, les films dans Vidéos… Ouvre pour changer.'))),
+function carteRegles(titre, regles) {
+  if (regles.length === 0) return null;
+  return el('section', { className: 'carte' }, el('h2', {}, titre), el('ul', {}, regles.map(ligneRegle)));
+}
+
+function autresReglages() {
+  const { types, familles } = etat.apercu.regles;
+  return el('details', { id: 'types', className: 'carte repli', open: etat.reglagesOuverts, ontoggle: (e) => { etat.reglagesOuverts = e.target.open; } },
+    el('summary', { id: 'types-titre' }, el('b', {}, 'Et les fichiers sans règle ?')),
+    el('label', { className: 'reglage' },
+      el('span', { className: 'nom' }, el('b', {}, 'Regrouper ce qui va ensemble'),
+        el('small', {}, 'Par exemple, plage.jpg et hôtel.pdf ensemble dans un dossier Vacances.')),
+      interrupteur({ id: 'familles', checked: familles, onchange: (e) => changerRegles({ familles: e.target.checked }) })),
+    el('p', { className: 'discret' }, 'Le reste est rangé selon la sorte de fichier :'),
     el('ul', {}, types.map((type) => el('li', { className: 'ligne' },
       iconeType(type.nom),
       el('span', { className: 'nom', title: type.extensions.join(', ') }, el('span', {}, type.nom), el('small', {}, EXEMPLES[type.nom])),
@@ -731,20 +810,16 @@ function carteTypes() {
           types: types.map((t) => (t === type ? { ...t, destination } : t)),
         }),
       })))),
-    el('p', { className: 'discret' }, 'Tribio laisse en place ce qu’il ne reconnaît pas, sauf si une de tes règles le concerne.'));
+    el('small', {}, 'Tribio laisse en place ce qu’il ne reconnaît pas.'));
 }
 
 const ecranRegles = () => [
-  entete('Règles', 'Dis à Tribio où ranger tes fichiers, une fois pour toutes. Tes règles passent toujours en premier.'),
+  entete('Règles', 'Une règle dit à Tribio : « quand le nom d’un fichier contient ce mot, range-le toujours dans ce dossier ». Rien ne bouge avant ton accord dans l’aperçu.'),
   avertissements(),
-  carteReglesPretes(),
   carteNouvelleRegle(),
-  carteTesRegles(),
-  el('section', { className: 'carte' }, el('label', { className: 'reglage' },
-    el('span', { className: 'nom' }, el('b', {}, 'Regrouper ce qui va ensemble'),
-      el('small', {}, 'Par exemple, plage.jpg et hôtel.pdf ensemble dans un dossier Vacances.')),
-    interrupteur({ id: 'familles', checked: etat.apercu.regles.familles, onchange: (e) => changerRegles({ familles: e.target.checked }) }))),
-  carteTypes(),
+  carteRegles('Tes règles', etat.apercu.listeRegles.filter((regle) => !regle.prete)),
+  carteRegles('Règles toutes prêtes', etat.apercu.listeRegles.filter((regle) => regle.prete)),
+  autresReglages(),
 ];
 
 // ---------- Options ----------

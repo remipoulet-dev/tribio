@@ -173,14 +173,37 @@ label.rangee { cursor: pointer; }
 
 /* Aperçu et historique */
 /* content-visibility : une très longue liste reste rapide, seules les lignes visibles sont dessinées. */
-.groupe { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 8px; border-bottom: 1px solid var(--trait); cursor: pointer; }
-.groupe small { margin-left: auto; }
-.fichier { display: grid; grid-template-columns: 18px 40px minmax(0, 1.25fr) 120px minmax(0, 1.2fr) 66px; gap: 10px; align-items: center; min-height: 32px; padding: 3px 8px; border-radius: 4px; font-size: 12px; color: var(--discret); content-visibility: auto; contain-intrinsic-size: auto 32px; }
-.fichier:hover { background: var(--survol); }
-label.fichier { cursor: pointer; }
-.fichier > .page, .fichier > .icone { justify-self: center; }
-.fichier b { font-size: 14px; font-weight: 400; color: var(--texte); overflow-wrap: anywhere; }
-.fichier:has(.coche:not(:checked)) b { color: var(--discret); }
+.trajet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; overflow-wrap: anywhere; }
+.trajet svg { color: var(--accent); }
+.apercu { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+.visionneuse { position: sticky; top: 76px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.visionneuse h2 { overflow-wrap: anywhere; }
+#grande { display: grid; place-items: center; width: 100%; height: 300px; border: 1px solid var(--trait); border-radius: 8px; background: var(--carte); overflow: hidden; }
+#grande img { width: 100%; height: 100%; object-fit: contain; }
+#grande .page { scale: 5; }
+.defiler { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.groupes { display: flex; flex-direction: column; gap: 8px; }
+.groupes > .entete > small { flex: 1; }
+section.groupes .entete { gap: 8px; }
+.groupe { padding: 4px 8px; }
+section.groupe { padding: 12px 8px; gap: 4px; }
+section.groupe > h2, section.groupe > small { padding: 0 8px; }
+.tete, .fichier { display: flex; align-items: center; padding-left: 8px; border-radius: 4px; }
+.tete > button, .fichier > button { flex: 1; display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 10px; border: 0; background: none; text-align: left; }
+.tete > button { min-height: 44px; }
+.tete .nom small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fichier { margin-left: 18px; content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.fichier > button { min-height: 40px; }
+.fichier .facultatif { width: 100px; }
+.fichier .nombre { width: 72px; white-space: nowrap; }
+.fichier > button > .page { margin: 0 8px; }
+.fichier .miniature, .fichier .miniature img { width: 32px; height: 32px; }
+.tete:hover, .fichier:hover { background: var(--survol); }
+.fichier.ouverte { background: var(--choisi); }
+.fichier:has(.coche:not(:checked)) .nom { color: var(--discret); }
+.groupe .renommer { display: flex; align-items: flex-end; gap: 8px; padding: 4px 8px 8px 26px; }
+.groupe .renommer label { flex: 1; display: grid; gap: 4px; }
+.reste { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 28px; }
 
 .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--trait); content-visibility: auto; contain-intrinsic-size: auto 44px; }
 .ligne:first-child { border-top: 0; }
@@ -207,13 +230,13 @@ label.fichier { cursor: pointer; }
 #theme-sombre { --pastille: #202020; --pastille-bord: var(--bord); }
 #theme-clair { --pastille: #ffffff; --pastille-bord: var(--bord); }
 
-#types[open] summary { margin-bottom: 8px; }
-#types summary { cursor: pointer; }
-#types summary .nom { display: inline-flex; vertical-align: top; margin-left: 4px; }
-.explication { display: flex; align-items: center; gap: 8px; }
-.explication .lien { flex: none; }
-.faire-regle { opacity: 0; }
-.fichier:hover .faire-regle, .faire-regle:focus-visible { opacity: 1; }
+.repli[open] summary { margin-bottom: 10px; }
+.repli summary { cursor: pointer; }
+.exemple { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; line-height: 16px; }
+#trouves { display: flex; flex-direction: column; gap: 4px; min-height: 40px; font-size: 12px; line-height: 16px; color: var(--discret); }
+#trouves .exemple { color: var(--texte); }
+.marche { display: flex; align-items: center; justify-content: flex-end; gap: 8px; width: 116px; cursor: pointer; }
+.eteinte .dossier-dessine, .eteinte .nom { opacity: .75; }
 
 /* Guide de départ */
 .sans-menu { grid-template-columns: 1fr; }
@@ -237,6 +260,9 @@ section.a-propos { flex-direction: row; align-items: center; gap: 16px; }
 .interrupteur:checked::after { background: var(--sur-accent); }
 
 @media (max-width: 1000px) {
+  .apercu { grid-template-columns: minmax(0, 1fr); }
+  .visionneuse { position: static; }
+  #grande { height: 220px; }
   .accueil { grid-template-columns: minmax(0, 1fr); }
   .volet { position: static; min-height: 0; max-height: none; margin-top: 16px; padding: 12px 0; border-left: 0; border-top: 1px solid var(--trait); }
 }
