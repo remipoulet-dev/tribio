@@ -152,8 +152,8 @@ const ajouterMots = (mots, destination, siAccepte) => changerRegles({
 
 // Depuis l'aperçu : prépare une règle d'après un fichier. Elle n'est créée qu'après un clic.
 function preparerRegle(deplacement) {
-  const { base, sousDossier = '' } = deplacement.cible;
-  Object.assign(etat.brouillon, { mot: deplacement.motPropose, base, sousDossier });
+  const { motPropose: mot, dossierPropose: sousDossier, cible: { base } } = deplacement;
+  Object.assign(etat.brouillon, { mot, base, sousDossier });
   allerA('regles');
   essayerBrouillon();
   document.getElementById('mot').focus();
@@ -240,7 +240,8 @@ const DESSINS_BASES = { telechargements: 'installateurs' };
 const dossierDuGroupe = ({ par, famille, liste }, taille) => {
   if (par === 'type') return dossierDessine({ dessin: visuel(liste[0].regle.valeur), couleur: visuel(liste[0].regle.valeur), taille });
   const { base } = liste[0].cible;
-  return dossierDessine({ dessin: aUnDessin(famille) ? famille : DESSINS_BASES[base] ?? base, taille });
+  const sujet = famille?.split('\\')[0]; // « Cours\Anglais » a le dessin de Cours
+  return dossierDessine({ dessin: aUnDessin(sujet) ? sujet : DESSINS_BASES[base] ?? base, taille });
 };
 
 const coche = (proprietes) => el('input', {
@@ -306,17 +307,26 @@ const cocheDossier = ({ nom, liste }, proprietes = {}) => {
 };
 
 // Regroupe les déplacements selon leur destination, du plus grand groupe au plus petit.
+// Les sous-dossiers d'un même dossier restent ensemble.
 // Une famille garde la même clé quand on change son nom.
 function parDestination(deplacements) {
   const groupes = Map.groupBy(deplacements, (d) => nomDestination(d.cible));
+  const ensemble = ({ cible: { base, sousDossier = '' } }) => `${base}|${sousDossier.split('\\')[0]}`;
+  const tailles = new Map([...Map.groupBy(deplacements, ensemble)].map(([cle, liste]) => [cle, liste.length]));
   return [...groupes].map(([nom, liste]) => {
-    const { regle, cible } = liste[0];
-    const mots = [...new Set(liste.map((d) => d.regle.valeur))].slice(0, 3).join(', ');
-    const raisons = { mot: `Ta règle : ${mots}`, famille: `Mots repérés : ${mots}`, type: `Type : ${regle.valeur}` };
+    const { regle } = liste[0];
+    // « Documents > Cours > Anglais » s'affiche « Anglais, dans Cours ».
+    const parties = nom.split(' > ');
+    const dans = parties.slice(regle.parDate ? 0 : 1, -1).join(' > ');
+    const mots = [...new Set(liste.map((d) => d.regle.valeur).filter((mot) => mot !== null))].slice(0, 3).join(', ');
+    const raisons = { mot: `Ta règle : ${mots}`, famille: regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`, type: `Type : ${regle.valeur}` };
     return {
-      nom, liste, cle: regle.famille ?? nom, famille: regle.famille, court: cible.sousDossier ?? nom, raison: raisons[regle.par], par: regle.par,
+      nom, liste, cle: regle.famille ?? nom, famille: regle.famille, court: parties.at(-1), dans: regle.famille ? dans : '', raison: raisons[regle.par], par: regle.par,
     };
-  }).sort((a, b) => b.liste.length - a.liste.length);
+  }).sort((a, b) => {
+    const [ensembleA, ensembleB] = [ensemble(a.liste[0]), ensemble(b.liste[0])];
+    return tailles.get(ensembleB) - tailles.get(ensembleA) || ensembleA.localeCompare(ensembleB) || b.liste.length - a.liste.length;
+  });
 }
 
 const cocheJeter = (s) => coche({
@@ -383,7 +393,8 @@ function ligneDossier(groupe, ouvert) {
       'aria-pressed': String(groupe === ouvert),
       onclick: () => { etat.dossierOuvert = groupe.cle; afficher(); },
     },
-    el('span', { className: 'libelle' }, dossierDuGroupe(groupe), el('span', {}, groupe.court)),
+    el('span', { className: 'libelle' }, dossierDuGroupe(groupe),
+      el('span', { className: 'nom-dossier', title: groupe.nom }, el('span', {}, groupe.court), groupe.dans ? el('small', {}, `dans ${groupe.dans}`) : null)),
     el('span', { className: 'facultatif' }, groupe.raison),
     el('span', { className: 'nombre' }, groupe.liste.length),
     el('span', { className: 'nombre' }, poids(groupe.liste))));
@@ -485,7 +496,7 @@ function ecranAccueil() {
         groupes.length > 0 ? el('div', { className: 'colonnes titres', 'aria-hidden': 'true' },
           el('span', {}, 'Dossier'), el('span', { className: 'facultatif' }, 'Pourquoi'),
           el('span', { className: 'nombre' }, 'Fichiers'), el('span', { className: 'nombre' }, 'Taille')) : null,
-        groupeDeLignes('Par sujet', "Dossiers proposés d'après les noms. Décoche ce que tu ne veux pas.",
+        groupeDeLignes('Par sujet', "Dossiers proposés d'après les noms et les dates. Décoche ce que tu ne veux pas.",
           groupes.filter((g) => g.par !== 'type').map((g) => ligneDossier(g, ouvert))),
         groupeDeLignes('Par type', 'Le reste, selon la sorte de fichier.',
           groupes.filter((g) => g.par === 'type').map((g) => ligneDossier(g, ouvert))),
@@ -630,7 +641,7 @@ function groupeApercu(groupe, ouverts) {
 }
 
 const dossiersCoupes = () => etat.apercu.familles.filter((f) => !f.active).map((famille) => el('p', { className: 'sous' },
-  el('small', {}, `Tu ne veux pas du dossier ${famille.nom} : ses fichiers vont avec les autres.`),
+  el('small', {}, `Tu ne veux pas du dossier ${famille.id.replaceAll('\\', ' > ')} : ses fichiers vont avec les autres.`),
   el('button', { id: `remettre-${famille.id}`, type: 'button', className: 'lien', disabled: etat.occupe, onclick: () => changerFamille(famille, { active: true }) }, 'Remettre ce dossier')));
 
 function ecranApercu() {
@@ -905,7 +916,7 @@ function carteRefus() {
   if (nombre === 0 && familles.length === 0) return null;
   const refuses = [
     nombre > 0 ? fichiers(nombre) : null,
-    familles.length > 0 ? `${familles.length > 1 ? 'les dossiers' : 'le dossier'} ${enListe(familles)}` : null,
+    familles.length > 0 ? `${familles.length > 1 ? 'les dossiers' : 'le dossier'} ${enListe(familles.map((id) => id.replaceAll('\\', ' > ')))}` : null,
   ].filter(Boolean);
   return el('section', { className: 'carte' },
     el('h2', {}, 'Propositions refusées'),
@@ -952,7 +963,7 @@ const ETAPES = [
   () => [
     el('h1', {}, "C'est toi qui décides"),
     el('ul', {},
-      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et regroupe ce qui va ensemble.'),
+      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et les dates, et regroupe ce qui va ensemble.'),
       ligneGuide('valide', 'Tu vérifies', 'Décoche ce que tu veux laisser. Rien ne bouge avant ton clic sur Ranger.'),
       ligneGuide('historique', 'Tu peux annuler', "Chaque déplacement est noté dans l'Historique.")),
   ],

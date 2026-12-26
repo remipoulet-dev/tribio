@@ -98,6 +98,7 @@ export const REFUS = {
 export function pourquoi({ nom, nomFinal, regle, type }) {
   if (nom !== nomFinal) return `Ce nom existe déjà : deviendra « ${nomFinal} »`;
   if (regle.par === 'mot') return `Contient le mot « ${regle.valeur} »`;
+  if (regle.par === 'famille' && regle.valeur === null) return "D'après la date du fichier";
   if (regle.par === 'famille') return `Va avec les autres « ${regle.valeur} »`;
   return `Type : ${type}`;
 }

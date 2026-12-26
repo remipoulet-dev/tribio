@@ -37,13 +37,17 @@ const TRACES = {
   autre: 'M6 3h8l4 4v14H6zM14 3v4h4',
   // Sujets connus (mêmes noms que dans src/tri/themes.js).
   Vacances: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
-  'Études': 'M2 9l10-5 10 5-10 5zM6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6',
+  Cours: 'M2 9l10-5 10 5-10 5zM6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6',
   "Recherche d'emploi": 'M3 8h18v12H3zM9 8V4h6v4M3 13h18',
   Logement: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   'Santé': 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
   Banque: 'M3 9l9-5 9 5zM5 12v6M10 12v6M14 12v6M19 12v6M3 21h18',
   'Impôts': 'M5 3h14v18H5zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   Voiture: 'M3 17v-5l3-6h12l3 6v5zM3 12h18M7 17v2M17 17v2',
+  Travail: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18',
+  "Modes d'emploi": 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14',
+  'Papiers administratifs': 'M5 3h14v18H5zM8 7h8M8 11h8M13 16.5c1-2 2 1.5 3 0',
+  'Documents scannés': 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M3 12h18',
   Recettes: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-3.5 6-3 10h3',
 };
 

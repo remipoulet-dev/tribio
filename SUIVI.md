@@ -1,6 +1,6 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 7 en cours. L'installateur est prêt, il reste à l'essayer sur de vrais PC.
+**Où on en est :** étape 7 en cours. L'installateur s'installe sur le PC de Rémi. Son premier retour a donné un tri plus malin, décrit tout en bas.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -138,6 +138,23 @@
 
 **À faire**
 
-- Essayer l'installateur sur le PC de Rémi (pas encore confirmé), puis sur un autre.
+- Essayer l'installateur sur un autre PC. Sur celui de Rémi, il s'installe et analyse les fichiers ; le rangement n'est pas encore confirmé.
 - Choisir comment l'envoyer aux amies : le dépôt est privé, elles ne peuvent pas y télécharger.
 - Publier la première version dans Releases, pour avoir un lien durable. En attendant, l'installateur d'essai est joint à chaque essai Windows, dans l'onglet Actions, pendant 90 jours.
+
+## Tri plus malin (version 0.8.0)
+
+Premier retour sur un vrai PC : des cours allaient dans un dossier au nom de l'élève, et beaucoup de documents restaient en vrac.
+
+**Fait**
+
+- Cours reconnus et rangés par matière : « Documents > Cours > Anglais ». Un sous-dossier demande au moins 2 fichiers.
+- Nouveaux sujets : papiers administratifs (contrats, attestations, identité), travail, modes d'emploi, documents scannés.
+- Un nom de personne ne fait plus de dossier : prénoms courants, nom du compte Windows, et nom de famille qui suit un prénom.
+- Un mot à double sens (« histoire », « réseau ») ne compte qu'avec un indice : un autre mot, beaucoup de cours, ou un cours daté des mêmes jours.
+- Date lue dans le nom, sinon celle du fichier. Beaucoup de fichiers sur plusieurs années : un sous-dossier par année scolaire (cours) ou par année. Photos sans sujet : par année, puis par mois à partir de 20.
+
+**À savoir**
+
+- Tribio lit seulement les noms et les dates, pas le contenu : un fichier au nom peu parlant (« TC5.docx ») reste dans Documents.
+- Les listes de mots sont dans `src/tri/themes.js` et `src/tri/prenoms.js`.

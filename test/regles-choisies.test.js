@@ -48,9 +48,9 @@ test('« ne pas bouger » un type vaut aussi pour les familles, mais un mot choi
   const { regles } = verifierRegles({ ...defaut, types: [{ nom: 'Images', destination: null }] });
   assert.deepEqual(choisirRegle('chat.jpg', regles), { laisser: 'type-bloque' });
   assert.equal(choisirRegle('facture.jpg', regles).regle.par, 'mot');
-  regles.mots.push({ mot: 'plage', destination: versDocuments('Vacances'), famille: 'Vacances' });
-  assert.deepEqual(choisirRegle('plage.jpg', regles), { laisser: 'type-bloque' });
-  assert.equal(choisirRegle('plage.pdf', regles).regle.par, 'famille');
+  const famille = { id: 'Vacances', mot: 'plage', destination: versDocuments('Vacances') };
+  assert.deepEqual(choisirRegle('plage.jpg', regles, famille), { laisser: 'type-bloque' });
+  assert.equal(choisirRegle('plage.pdf', regles, famille).regle.par, 'famille');
 
   const fichier = (nom) => ({ nom, dossier: 'C:\\B', taille: 1, estDossier: false, estLien: false, estCache: false, estSysteme: false });
   const familles = proposerFamilles({
