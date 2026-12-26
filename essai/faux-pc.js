@@ -12,7 +12,7 @@ const CONTENU = {
   'Téléchargements': [
     'photo.jpg', 'billets-train.pdf', 'hôtel-réservation.pdf', 'cours-maths.pdf', 'CV_2026.docx', 'facture-electricite.pdf',
     'chorale-concert.mp4', 'chorale-partition.pdf', 'chanson.mp3', 'installation-lecteur.exe', 'sauvegarde.zip',
-    'cours-histoire.pdf.crdownload', 'maison.blend',
+    'cours-histoire.pdf.crdownload', 'maison.blend', 'vieux-programme.exe',
   ],
   Images: ['photo.jpg'],
   Documents: [],
@@ -20,12 +20,26 @@ const CONTENU = {
   Musique: [],
 };
 
+// Fait croire que le fichier est là depuis 200 jours.
+function vieillir(fichier) {
+  const date = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000);
+  if (process.platform === 'win32') {
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', '(Get-Item -LiteralPath $env:TRIBIO_FICHIER).CreationTime = (Get-Date).AddDays(-200)'], {
+      env: { ...process.env, TRIBIO_FICHIER: fichier },
+    });
+  }
+  fs.utimesSync(fichier, date, date);
+}
+
 function creerFauxPc() {
   const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'tribio-essai-'));
   for (const [dossier, noms] of Object.entries(CONTENU)) {
     fs.mkdirSync(path.join(racine, dossier));
-    noms.forEach((nom, i) => fs.writeFileSync(path.join(racine, dossier, nom), 'x'.repeat(2000 * (i + 1))));
+    noms.forEach((nom, i) => fs.writeFileSync(path.join(racine, dossier, nom), `${dossier} ${nom} `.repeat(100 * (i + 1))));
   }
+  const telechargements = path.join(racine, 'Téléchargements');
+  fs.copyFileSync(path.join(telechargements, 'photo.jpg'), path.join(telechargements, 'photo - Copie.jpg'));
+  vieillir(path.join(telechargements, 'vieux-programme.exe'));
   fs.mkdirSync(path.join(racine, 'Bureau', 'Un dossier'));
   fs.writeFileSync(path.join(racine, 'Bureau', 'Un dossier', 'au-fond.jpg'), 'x');
   if (process.platform === 'win32') execFileSync('attrib', ['+h', path.join(racine, 'Bureau', 'cache.pdf')]);

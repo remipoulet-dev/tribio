@@ -1,5 +1,6 @@
 // Prépare ce que l'écran Aperçu affiche, à partir des fichiers lus et des choix de l'utilisateur.
 const fs = require('node:fs');
+const path = require('node:path');
 const { preparerRangement, trouverType } = require('../tri/moteur');
 const { proposerFamilles } = require('../tri/familles');
 const { sousDossierValide } = require('../tri/destinations');
@@ -20,9 +21,10 @@ function nomDeFamilleValide(nom) {
 }
 
 /**
+ * suppressions : suggestions de src/tri/suppressions.js
  * choix : { [nom proposé]: { active, nom } }, seulement pour les familles modifiées à l'écran.
  */
-function construireApercu({ fichiers, regles, emplacements, choix = {} }) {
+function construireApercu({ fichiers, regles, emplacements, choix = {}, suppressions = [] }) {
   const familles = proposerFamilles({ fichiers, regles, dossiers: emplacements }).map((proposition) => {
     const choisi = Object.hasOwn(choix, proposition.nom) ? choix[proposition.nom] : {};
     const nomVoulu = typeof choisi.nom === 'string' ? choisi.nom.trim() : proposition.nom;
@@ -53,15 +55,22 @@ function construireApercu({ fichiers, regles, emplacements, choix = {} }) {
   const { deplacements, laisses } = preparerRangement({
     fichiers, regles: reglesCompletes, dossiers: emplacements, nomsExistants,
   });
-  const cle = (f) => `${f.dossier}|${f.nom}`;
-  const tailles = new Map(fichiers.map((f) => [cle(f), f.taille]));
+  const source = (f) => path.join(f.dossier, f.nom);
+  const parSource = new Map(fichiers.map((f) => [source(f), f]));
+  const etat = (f) => {
+    const { taille, modifieLe } = parSource.get(source(f));
+    return { source: source(f), taille, modifieLe, type: trouverType(f.nom, regles.types)?.nom ?? null };
+  };
 
   return {
     familles: familles.map(({ regles: _, ...famille }) => famille),
     deplacements: deplacements.map((d) => ({
       ...d,
-      taille: tailles.get(cle(d)),
-      type: trouverType(d.nom, regles.types)?.nom ?? null,
+      destination: cheminLocal(d.destination),
+      ...etat(d),
+    })),
+    suppressions: suppressions.map(({ fichier, ...suggestion }) => ({
+      ...suggestion, nom: fichier.nom, dossier: fichier.dossier, ...etat(fichier),
     })),
     laisses,
   };

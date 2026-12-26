@@ -1,5 +1,5 @@
-// Ce que la fenêtre a le droit de demander. Rien ici ne déplace ni ne modifie les fichiers rangés.
-const { app, dialog, ipcMain, BrowserWindow } = require('electron');
+// Ce que la fenêtre a le droit de demander.
+const { app, dialog, ipcMain, shell, BrowserWindow } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { creerReglesParDefaut } = require('../tri/regles-par-defaut');
@@ -7,6 +7,12 @@ const { lireEmplacements, listerDossiers, raisonDeRefuser } = require('./dossier
 const { lireReglages, ecrireReglages } = require('./reglages');
 const { lireDossiers } = require('./lecture');
 const { construireApercu } = require('./apercu');
+const { chercherCopies } = require('./copies');
+const { fichiersProposables, proposerSuppressions } = require('../tri/suppressions');
+const { Historique } = require('./historique');
+const { ranger, annuler } = require('./rangement');
+
+let occupe = false; // vrai pendant que des fichiers bougent
 
 function brancherActions(page) {
   const adresse = pathToFileURL(page).href;
@@ -15,6 +21,9 @@ function brancherActions(page) {
   const regles = creerReglesParDefaut();
   let reglages = lireReglages(fichierReglages);
   let lecture = { fichiers: [], erreurs: [], attributsManquants: false };
+  let suppressions = [];
+  let dernierApercu = null;
+  const historique = new Historique(path.join(app.getPath('userData'), 'historique.json'));
 
   function repondre(nom, action) {
     ipcMain.handle(nom, (evenement, ...valeurs) => {
@@ -30,21 +39,56 @@ function brancherActions(page) {
 
   function apercu(choix) {
     const dossiers = listerDossiers(reglages, emplacements);
-    return {
+    dernierApercu = {
       mode: reglages.mode,
       dossiers: dossiers.map((d) => ({ ...d, erreur: d.actif && lecture.erreurs.includes(d.chemin) })),
       attributsManquants: lecture.attributsManquants,
-      ...construireApercu({ fichiers: lecture.fichiers, regles, emplacements, choix: choix ?? {} }),
+      ...construireApercu({ fichiers: lecture.fichiers, regles, emplacements, choix: choix ?? {}, suppressions }),
     };
+    return dernierApercu;
   }
 
   repondre('tribio:analyser', async (_evenement, choix) => {
     const actifs = listerDossiers(reglages, emplacements).filter((d) => d.actif);
     lecture = await lireDossiers(actifs.map((d) => d.chemin));
+    const proposables = fichiersProposables(lecture.fichiers, regles);
+    suppressions = proposerSuppressions({
+      proposables, groupesDeCopies: await chercherCopies(proposables), maintenant: Date.now(),
+    });
     return apercu(choix);
   });
 
   repondre('tribio:apercu', (_evenement, choix) => apercu(choix));
+
+  // Un seul rangement à la fois, pour que l'historique reste juste.
+  async function seul(action) {
+    if (occupe) throw new Error('Un rangement est déjà en cours');
+    occupe = true;
+    try {
+      return await action();
+    } finally {
+      occupe = false;
+    }
+  }
+
+  // La fenêtre envoie seulement ce qui est coché. Les destinations viennent du dernier aperçu :
+  // ce qui est rangé est donc exactement ce qui a été montré.
+  repondre('tribio:ranger', (_evenement, coches, aJeter) => seul(() => {
+    const jeter = new Set(aJeter);
+    const garder = new Set(coches);
+    return ranger({
+      deplacements: dernierApercu.deplacements.filter((d) => garder.has(d.source) && !jeter.has(d.source)),
+      suppressions: dernierApercu.suppressions.filter((s) => jeter.has(s.source)),
+      historique,
+      mettreALaCorbeille: (chemin) => shell.trashItem(chemin),
+    });
+  }));
+
+  repondre('tribio:historique', () => historique.lister());
+
+  repondre('tribio:annuler', (_evenement, idLot, idElement) => (
+    seul(() => annuler({ historique, idLot, idElement }))
+  ));
 
   repondre('tribio:changer-mode', (_evenement, mode) => {
     enregistrer({ ...reglages, mode: mode === 'perso' ? 'perso' : 'auto' });
@@ -82,4 +126,4 @@ function brancherActions(page) {
   });
 }
 
-module.exports = { brancherActions };
+module.exports = { brancherActions, estOccupe: () => occupe };

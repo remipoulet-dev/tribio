@@ -2,7 +2,7 @@
 
 Application Windows qui range les fichiers du Bureau et des Téléchargements selon vos règles, avec aperçu et annulation.
 
-Pour l'instant, Tribio analyse les dossiers choisis et montre un aperçu. Il ne déplace encore rien. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
+Pour l'instant, Tribio analyse les dossiers choisis, montre un aperçu, range ce que tu coches et peut tout annuler. Les écrans Règles et Options n'existent pas encore. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
 
 ## Ouvrir Tribio sur un PC Windows
 

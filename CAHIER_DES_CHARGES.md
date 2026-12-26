@@ -4,6 +4,8 @@
 >
 > **Ajout du 26 décembre 2026 :** après l'analyse des dossiers à ranger, Tribio propose des dossiers qui regroupent les fichiers d'une même famille. Rien n'est créé sans l'accord de l'utilisateur. Deux modes : automatique (tout est préparé, il n'y a plus qu'à accepter) et personnalisé (plus de liberté).
 >
+> **Corbeille, décision du 26 décembre 2026 :** Tribio peut suggérer des fichiers à supprimer. Ceux que l'utilisateur coche lui-même vont à la Corbeille de Windows, jamais effacés pour de bon.
+>
 > Le reste du texte d'origine, ci-dessous, est inchangé.
 
 On crée ensemble Tribio, une application Windows qui range les fichiers du Bureau, des Téléchargements et d'autres dossiers selon des règles choisies par l'utilisateur. Elle est pour moi et mes amies, chacune sur son PC. Réponds en français, simplement : je débute avec Git et le code.
