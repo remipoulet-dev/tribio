@@ -64,7 +64,6 @@ test('un fichier n’est que dans une seule famille', () => {
 
 test('les mots vagues, les dates et les numéros ne font pas une famille', () => {
   assert.deepEqual(proposer(['IMG_2026_01.jpg', 'IMG_2026_02.jpg', 'IMG_2026_03.jpg']), []);
-  assert.deepEqual(proposer(['Capture d’écran 1.png', 'Capture d’écran 2.png', 'Capture d’écran 3.png']), []);
   assert.deepEqual(proposer(['mars a.pdf', 'mars b.pdf', 'mars c.pdf']), []);
 });
 
@@ -196,6 +195,28 @@ test('un dossier déjà rangé n’est plus proposé, sauf pour le ranger mieux'
   const dedans = (nom) => fichier(nom, { dossier: 'C:\\Faux\\Documents\\Cours' });
   assert.deepEqual(classer([dedans('cours a.pdf'), dedans('TP b.pdf')]), {});
   assert.deepEqual(Object.keys(classer([dedans('cours a.pdf'), dedans('anglais 1.pdf'), dedans('anglais 2.pdf')])), ['Cours', 'Cours\\Anglais']);
+});
+
+const vue = (nom, sorte, details = {}) => fichier(nom, { vue: { sorte, appareil: false, priseLe: null, ...details } });
+
+test('les images qui montrent la même chose vont ensemble, avec la raison', () => {
+  const [plage, ...reste] = proposer([vue('IMG_1.jpg', 'plage'), vue('IMG_2.jpg', 'plage'), vue('IMG_3.jpg', 'animaux'), vue('IMG_4.jpg', null)]);
+  assert.deepEqual([plage.id, nomsDe(plage)], ['Plage et mer', ['IMG_1.jpg', 'IMG_2.jpg']]);
+  assert.deepEqual(plage.membres.map((m) => m.vu), Array(2).fill('On y voit la plage ou la mer'));
+  assert.deepEqual(reste, []); // un seul animal, et Tribio hésite pour la dernière
+});
+
+test('beaucoup de photos : l’année, puis ce qu’on y voit ; les captures ont leur dossier', () => {
+  const photos = Array.from({ length: 8 }, (_, i) => `IMG_2025071${i}_1200.jpg`);
+  const plage = [1, 2, 3].map((jour) => vue(`IMG_2025080${jour}_1200.jpg`, 'plage'));
+  const captures = [vue('IMG_20250901_1200.png', 'captures'), fichier('Capture d’écran 2.png')];
+  assert.deepEqual(classer([...photos, ...plage, ...captures]), {
+    "Captures d'écran": captures.map((f) => f.nom), 2025: photos, '2025\\Plage et mer': plage.map((f) => f.nom),
+  });
+});
+
+test('le nom d’un événement passe avant ce que montrent les images', () => {
+  assert.deepEqual(Object.keys(classer([1, 2, 3].map((i) => vue(`mariage ${i}.jpg`, 'plage')))), ['Mariage']);
 });
 
 test('les photos sans sujet sont rangées par année, puis par mois si elles sont nombreuses', () => {

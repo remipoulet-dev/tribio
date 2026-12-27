@@ -22,6 +22,18 @@ test('la date écrite dans le nom passe avant celle du fichier', () => {
   for (const [nom, attendu] of Object.entries(cas)) assert.equal(dater(nom, le(2026, 5, 1)), attendu, nom);
 });
 
+test('la date de la prise de vue passe avant celle du fichier, mais après le nom', () => {
+  const photo = (nom, priseLe) => {
+    const f = { nom, modifieLe: le(2026, 5, 1), vue: { priseLe } };
+    const { date, sure } = daterFichiers([f], MAINTENANT).get(f);
+    return [lisible(date), sure];
+  };
+  assert.deepEqual(photo('DSC_12.jpg', '2024-08-15'), ['2024-8-15', true]);
+  assert.deepEqual(photo('IMG_20230714_120000.jpg', '2024-08-15'), ['2023-7-14', true]);
+  assert.deepEqual(photo('DSC_12.jpg', '2024-02-31'), ['2026-5-1', false]);
+  assert.deepEqual(photo('DSC_12.jpg', null), ['2026-5-1', false]);
+});
+
 test('sans année dans le nom, elle est déduite de la date du fichier', () => {
   assert.equal(dater('devoir 21 Avril.docx', le(2025, 4, 24)), '2025-4-21');
   assert.equal(dater('devoir 14.11.docx', le(2025, 1, 10)), '2024-11-14');

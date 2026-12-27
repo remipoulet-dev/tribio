@@ -9,6 +9,7 @@ const { lireDossiers } = require('../src/principal/lecture');
 const { interpreter } = require('../src/principal/attributs-windows');
 const { construireApercu } = require('../src/principal/apercu');
 const { listerDossiers, raisonDeRefuser } = require('../src/principal/dossiers');
+const { marquerRefuses } = require('../src/principal/refus');
 const { lireReglages, ecrireReglages } = require('../src/principal/reglages');
 const { creerReglesParDefaut } = require('../src/tri/regles-par-defaut');
 
@@ -131,6 +132,22 @@ test('une règle préparée depuis un dossier daté ne garde pas la date', () =>
   assert.equal(preparer({ 'Cours\\2023-2024': { active: false } }).cible.sousDossier, 'Cours');
 });
 
+test('après la mise à jour, ce que la 0.10.0 avait caché à tort est de nouveau proposé', async (t) => {
+  const bureau = fauxDossier(t, ['plage.jpg', 'hotel.jpg', 'chat.jpg']);
+  const { fichiers } = await lireDossiers([bureau]);
+  // Les réglages tels que la 0.10.0 les laissait après « tout décocher sauf un dossier ».
+  const reglages = path.join(fauxDossier(t), 'reglages.json');
+  fs.writeFileSync(reglages, JSON.stringify({
+    mode: 'perso', guide: 'vu', refus: { fichiers: fichiers.map((f) => ({ source: path.join(bureau, f.nom), taille: f.taille, modifieLe: f.modifieLe })), familles: ['Vacances'] },
+  }));
+  const { refus, mode, regles } = lireReglages(reglages);
+  const apercu = construireApercu({
+    fichiers: marquerRefuses(fichiers, refus), regles, emplacements: { images: path.join(bureau, 'Images') }, famillesRefusees: refus.familles,
+  });
+  assert.equal(mode, 'perso');
+  assert.deepEqual([apercu.deplacements.length, apercu.familles[0].active], [3, true]);
+});
+
 test('si la destination est illisible, le fichier reste en place', async (t) => {
   const bureau = fauxDossier(t, ['photo.jpg', 'pas-un-dossier']);
   const { fichiers } = await lireDossiers([bureau]);
@@ -144,9 +161,9 @@ test('si la destination est illisible, le fichier reste en place', async (t) => 
 test('les réglages sont retenus, et un fichier abîmé ne bloque rien', (t) => {
   const fichier = path.join(fauxDossier(t), 'profil', 'reglages.json');
   const regles = { ...creerReglesParDefaut(), familles: true };
-  const depart = { mode: 'auto', couleur: 'vert', theme: 'sombre', guide: 'a-voir', dossiers: { bureau: true, telechargements: true }, ajoutes: [], regles, refus: { fichiers: [], familles: [] } };
+  const depart = { mode: 'auto', couleur: 'vert', theme: 'sombre', images: 'regarder', guide: 'a-voir', dossiers: { bureau: true, telechargements: true }, ajoutes: [], regles, refus: { sorte: 'voulus', fichiers: [], familles: [] } };
   assert.deepEqual(lireReglages(fichier), depart);
-  const nouveaux = { mode: 'perso', couleur: 'bleu', theme: 'clair', guide: 'vu', dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }], regles: { ...regles, mots: [], familles: false }, refus: { fichiers: [{ source: 'C:\\a.jpg', taille: 1, modifieLe: 2 }], familles: ['Vacances'] } };
+  const nouveaux = { mode: 'perso', couleur: 'bleu', theme: 'clair', images: 'ignorer', guide: 'vu', dossiers: { bureau: false, telechargements: true }, ajoutes: [{ chemin: os.tmpdir(), actif: false }], regles: { ...regles, mots: [], familles: false }, refus: { sorte: 'voulus', fichiers: [{ source: 'C:\\a.jpg', taille: 1, modifieLe: 2 }], familles: ['Vacances'] } };
   ecrireReglages(fichier, nouveaux);
   assert.deepEqual(lireReglages(fichier), nouveaux);
   for (const abime of ['{"doss', 'null', '{"couleur":"rose"}', '{"ajoutes":[null,{"chemin":"relatif"}]}']) {

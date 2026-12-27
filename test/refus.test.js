@@ -1,46 +1,35 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { marquerRefuses, noterRefus, verifierRefus } = require('../src/principal/refus');
+const { marquerRefuses, proposerFamille, refuserFichiers, verifierRefus } = require('../src/principal/refus');
 
 const DOSSIER = path.resolve('Bureau');
 const fichier = (nom, taille = 3) => ({ dossier: DOSSIER, nom, taille, modifieLe: 1 });
-const deplacement = (nom, famille) => ({ source: path.join(DOSSIER, nom), taille: 3, modifieLe: 1, regle: { famille } });
+const deplacement = (nom) => ({ source: path.join(DOSSIER, nom), taille: 3, modifieLe: 1 });
 const refuses = (fichiers, refus) => marquerRefuses(fichiers, refus).filter((f) => f.estRefuse).map((f) => f.nom);
 
-test('un fichier décoché est refusé, jusqu’à ce qu’il change', () => {
-  const laisse = deplacement('a.jpg');
-  const refus = noterRefus({
-    refus: verifierRefus(null), laisses: [laisse], apercu: { familles: [], deplacements: [laisse] }, fichiers: [fichier('a.jpg'), fichier('b.jpg')],
-  });
-  assert.deepEqual(refuses([fichier('a.jpg'), fichier('b.jpg')], refus), ['a.jpg']);
+test('un fichier refusé n’est plus proposé, jusqu’à ce qu’il change', () => {
+  const lus = [fichier('a.jpg'), fichier('b.jpg')];
+  const refus = refuserFichiers(verifierRefus(null), [deplacement('a.jpg')], lus);
+  assert.deepEqual(refuses(lus, refus), ['a.jpg']);
   assert.deepEqual(refuses([fichier('a.jpg', 4)], refus), []);
+  assert.equal(refuserFichiers(refus, [deplacement('a.jpg')], lus).fichiers.length, 1);
 });
 
-test('une famille coupée ou toute décochée est refusée, pas une famille décochée en partie', () => {
-  const [a, b, c, d] = [deplacement('a', 'Vacances'), deplacement('b', 'Vacances'), deplacement('c', 'Santé'), deplacement('d', 'Santé')];
-  const familles = [{ id: 'Vacances', active: true }, { id: 'Santé', active: true }, { id: 'Banque', active: false }];
-  const { familles: refusees } = noterRefus({
-    refus: { fichiers: [], familles: ['Santé', 'Voiture'] }, laisses: [a, b, c], apercu: { familles, deplacements: [a, b, c, d] }, fichiers: [],
-  });
-  assert.deepEqual(refusees, ['Voiture', 'Vacances', 'Banque']);
+test('un dossier refusé peut être proposé à nouveau', () => {
+  const refus = proposerFamille(proposerFamille(verifierRefus(null), 'Vacances', false), 'Santé', false);
+  assert.deepEqual(refus.familles, ['Vacances', 'Santé']);
+  assert.deepEqual(proposerFamille(refus, 'Vacances', true).familles, ['Santé']);
 });
 
 test('les fichiers disparus sont oubliés, pas ceux des dossiers non lus', () => {
   const ailleurs = path.resolve('Autre', 'x.jpg');
-  const { fichiers } = noterRefus({
-    refus: { fichiers: [{ source: path.join(DOSSIER, 'parti.jpg') }, { source: ailleurs }], familles: [] },
-    laisses: [], apercu: { familles: [], deplacements: [] }, fichiers: [fichier('a.jpg')],
-  });
-  assert.deepEqual(fichiers.map((f) => f.source), [ailleurs]);
+  const refus = { ...verifierRefus(null), fichiers: [{ source: path.join(DOSSIER, 'parti.jpg') }, { source: ailleurs }] };
+  assert.deepEqual(refuserFichiers(refus, [], [fichier('a.jpg')]).fichiers.map((f) => f.source), [ailleurs]);
 });
 
-test('décocher les fichiers en vrac d’un dossier ne refuse pas ses sous-dossiers', () => {
-  const [vrac, anglais] = [deplacement('cours.pdf', 'Cours'), deplacement('anglais.pdf', 'Cours\\Anglais')];
-  const familles = [{ id: 'Cours', active: true }, { id: 'Cours\\Anglais', active: true }];
-  const refusees = (laisses) => noterRefus({
-    refus: { fichiers: [], familles: [] }, laisses, apercu: { familles, deplacements: [vrac, anglais] }, fichiers: [],
-  }).familles;
-  assert.deepEqual(refusees([vrac]), []);
-  assert.deepEqual(refusees([vrac, anglais]), ['Cours', 'Cours\\Anglais']);
+test('les refus des anciennes versions, notés en décochant, sont oubliés', () => {
+  const ancien = { fichiers: [deplacement('a.jpg')], familles: ['Vacances'] };
+  assert.deepEqual(verifierRefus(ancien), { sorte: 'voulus', fichiers: [], familles: [] });
+  assert.deepEqual(verifierRefus({ sorte: 'voulus', ...ancien }), { sorte: 'voulus', ...ancien });
 });

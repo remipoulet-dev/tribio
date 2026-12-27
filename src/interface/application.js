@@ -24,6 +24,7 @@ const etat = {
   choix: {}, // familles renommées ou coupées
   decoches: new Set(), // chemins des fichiers à laisser en place
   aJeter: new Set(), // chemins des fichiers à mettre à la Corbeille
+  historiqueOuverts: new Set(), // dossiers dépliés dans l'historique
   bilan: null, // résultat du dernier rangement ou de la dernière annulation
   historique: [],
   brouillon: { mot: '', base: 'documents', sousDossier: '', exception: '' }, // ce qui est en train d'être écrit
@@ -33,6 +34,8 @@ const etat = {
   ouverts: null, // dossiers dépliés dans l'aperçu ; null : seulement le premier
   regarde: null, // le fichier montré en grand dans l'aperçu
   grande: { cle: null, adresse: null }, // sa grande image
+  images: { enCours: false, faites: 0, total: 0, panne: false }, // où en est le regard sur les images
+  imagesPretes: false, // les images ont été regardées, mais ce qui est affiché date d'avant
   etape: 0, // du guide de départ
 };
 
@@ -53,9 +56,11 @@ async function demander(action) {
   }
   etat.occupe = false;
   afficher();
+  prendreImages();
 }
 
 async function analyser() {
+  etat.imagesPretes = false;
   etat.apercu = await window.tribio.analyser(etat.choix);
   etat.historique = await window.tribio.historique();
   const encoreProposes = new Set(etat.apercu.suppressions.map((s) => s.source));
@@ -68,7 +73,6 @@ const ranger = (groupe) => demander(async () => {
   const resultat = await window.tribio.ranger(
     liste.filter(estCoche).map((d) => d.source),
     groupe ? [] : [...etat.aJeter],
-    groupe && liste.map((d) => d.source),
   );
   const faits = [
     resultat.ranges > 0 ? pluriel(resultat.ranges, 'fichier rangé', 'fichiers rangés') : null,
@@ -78,25 +82,28 @@ const ranger = (groupe) => demander(async () => {
     titre: faits.length > 0 ? enListe(faits) : "Aucun fichier n'a bougé",
     refus: resultat.refus,
     lot: resultat.ranges > 0 ? resultat.lot : null,
-    laisses: resultat.laisses,
   };
-  if (!groupe) {
-    etat.ouverts = null;
-    Object.values(etat.choix).forEach((choix) => { delete choix.active; }); // les refus sont retenus, voir refus.js
-  }
-  cocher(liste, true);
+  if (!groupe) etat.ouverts = null;
   await analyser();
   etat.bilan.faits = etat.historique.find((lot) => lot.id === resultat.lot)?.elements.filter((e) => e.etat === 'fait') ?? [];
 }).then(() => window.scrollTo(0, 0));
 
-const reproposer = (source) => demander(async () => {
-  await window.tribio.reproposer(source);
-  if (etat.bilan) etat.bilan.laisses = 0;
-  await analyser();
+// Change ce que Tribio propose, sans relire les dossiers.
+const changerPropositions = (action, message = null) => demander(async () => {
+  await action();
+  etat.apercu = await window.tribio.apercu(etat.choix);
+  etat.message = message;
 });
+const reproposer = (source) => changerPropositions(() => window.tribio.reproposer(source));
+const proposerDossier = (id, oui) => changerPropositions(() => window.tribio.proposerDossier(id, oui));
+const nePlusProposer = (liste) => changerPropositions(
+  () => window.tribio.nePlusProposer(liste.map((d) => d.source)),
+  `Tribio ne proposera plus ${liste.length > 1 ? `ces ${liste.length} fichiers` : `« ${liste[0].nom} »`}. Tu peux changer d'avis dans Options.`,
+);
 
-const annuler = (idLot, idElement) => demander(async () => {
-  const { remis, refus } = await window.tribio.annuler(idLot, idElement);
+// Annule tout un rangement, ou seulement certains fichiers (« ids »).
+const annuler = (idLot, ids) => demander(async () => {
+  const { remis, refus } = await window.tribio.annuler(idLot, ids);
   etat.bilan = {
     titre: remis > 0 ? `${pluriel(remis, 'fichier remis', 'fichiers remis')} en place` : "Aucun fichier n'a bougé",
     refus,
@@ -112,6 +119,7 @@ function allerA(nom) {
   afficher();
   window.scrollTo(0, 0);
   ecran.focus();
+  prendreImages();
 }
 
 const lancerAnalyse = () => demander(async () => {
@@ -168,7 +176,7 @@ const changerRegles = (changement, siAccepte = () => {}) => demander(async () =>
 });
 
 function changerFamille(famille, changement) {
-  etat.choix[famille.id] = { active: famille.active, nom: famille.nom, ...changement };
+  etat.choix[famille.id] = { nom: famille.nom, ...changement };
   demander(async () => {
     etat.apercu = await window.tribio.apercu(etat.choix);
     const refusee = etat.apercu.familles.find((f) => f.nomRefuse !== null);
@@ -267,7 +275,7 @@ function avertissements() {
 
 function carteBilan() {
   if (!etat.bilan) return null;
-  const { titre, refus, lot, faits = [], laisses = 0 } = etat.bilan;
+  const { titre, refus, lot, faits = [] } = etat.bilan;
   const ranges = Map.groupBy(faits.filter((e) => e.type === 'deplacement'), (e) => nomDuDossier(e.destination));
   const jetes = faits.filter((e) => e.type === 'corbeille');
   return el('section', { id: 'bilan', className: 'carte alerte', role: 'status' },
@@ -278,9 +286,6 @@ function carteBilan() {
       dossierDessine({ dessin: aUnDessin(dossier) ? dossier : null }), el('span', {}, dossier), el('small', {}, fichiers(liste.length))))) : null,
     // Déplacer ne libère rien, et la Corbeille seulement une fois vidée : on ne promet pas plus.
     jetes.length > 0 ? el('p', {}, `${poids(jetes)} seront libérés quand tu videras la Corbeille de Windows.`) : null,
-    laisses > 0 ? el('div', { className: 'sous' },
-      el('span', {}, `${pluriel(laisses, 'fichier laissé', 'fichiers laissés')} en place : Tribio retient ton choix et ne ${laisses > 1 ? 'les' : 'le'} proposera plus.`),
-      boutonSimple('Tout proposer à nouveau', () => reproposer(), { id: 'reproposer' })) : null,
     refus.length > 0 ? el('p', {}, `${pluriel(refus.length, 'fichier est resté', 'fichiers sont restés')} en place :`) : null,
     refus.length > 0 ? el('ul', {}, refus.map((r) => el('li', {}, el('b', {}, r.nom), ` : ${echecLisible(r.raison)}`))) : null);
 }
@@ -294,6 +299,13 @@ const poids = (liste) => tailleLisible(liste.reduce((total, f) => total + f.tail
 function cocher(liste, oui) {
   liste.forEach((d) => (oui ? etat.decoches.delete(d.source) : etat.decoches.add(d.source)));
 }
+
+// Le même sur l'accueil et dans l'aperçu. « À supprimer ? » n'est jamais concerné.
+const compteCoches = () => el('small', { id: 'compte', role: 'status' }, `${pluriel(nombreCoches(), 'fichier coché', 'fichiers cochés')} sur ${aRanger().length}`);
+const boutonToutCocher = () => {
+  const rien = nombreCoches() === 0;
+  return boutonSimple(rien ? 'Tout cocher' : 'Tout décocher', () => { cocher(aRanger(), rien); afficher(); }, { id: 'tout' });
+};
 
 const cocheDossier = ({ nom, liste }, proprietes = {}) => {
   const gardes = liste.filter(estCoche).length;
@@ -318,8 +330,11 @@ function parDestination(deplacements) {
     // « Documents > Cours > Anglais » s'affiche « Anglais, dans Cours ».
     const parties = nom.split(' > ');
     const dans = parties.slice(regle.parDate ? 0 : 1, -1).join(' > ');
-    const mots = [...new Set(liste.map((d) => d.regle.valeur).filter((mot) => mot !== null))].slice(0, 3).join(', ');
-    const raisons = { mot: `Ta règle : ${mots}`, famille: (regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`) + (liste.some((d) => d.regle.anneeProbable) ? ', année à vérifier' : ''), type: `Type : ${regle.valeur}` };
+    const differents = (valeurs) => [...new Set(valeurs.filter((valeur) => valeur !== null))].slice(0, 3).join(', ');
+    const mots = differents(liste.map((d) => d.regle.valeur));
+    const vus = differents(liste.map((d) => d.regle.vu ?? null));
+    const indices = [vus, regle.parDate ? "D'après la date" : '', regle.parDate ? mots : mots && `Mots repérés : ${mots}`].filter(Boolean).join(', ');
+    const raisons = { mot: `Ta règle : ${mots}`, famille: indices + (liste.some((d) => d.regle.anneeProbable) ? ', année à vérifier' : ''), type: `Type : ${regle.valeur}` };
     return {
       nom, liste, cle: regle.famille ?? nom, famille: regle.famille, court: parties.at(-1), dans: regle.famille ? dans : '', raison: raisons[regle.par], par: regle.par,
     };
@@ -493,10 +508,11 @@ function ecranAccueil() {
       el('div', { className: 'liste' },
         auto ? null : choixDesDossiers(),
         barreDePlace(),
+        groupes.length > 0 ? el('div', { className: 'entete tout-cocher' }, compteCoches(), boutonToutCocher()) : null,
         groupes.length > 0 ? el('div', { className: 'colonnes titres', 'aria-hidden': 'true' },
           el('span', {}, 'Dossier'), el('span', { className: 'facultatif' }, 'Pourquoi'),
           el('span', { className: 'nombre' }, 'Fichiers'), el('span', { className: 'nombre' }, 'Taille')) : null,
-        groupeDeLignes('Par sujet', "Dossiers proposés d'après les noms et les dates. Décoche ce que tu ne veux pas.",
+        groupeDeLignes('Par sujet', "Dossiers proposés d'après les noms, les dates et ce que montrent les photos. Décoche ce que tu ne veux pas.",
           groupes.filter((g) => g.par !== 'type').map((g) => ligneDossier(g, ouvert))),
         groupeDeLignes('Par type', 'Le reste, selon la sorte de fichier.',
           groupes.filter((g) => g.par === 'type').map((g) => ligneDossier(g, ouvert))),
@@ -535,8 +551,9 @@ function restent(laisses) {
 
 function texteRanger(coches, jetes) {
   if (etat.occupe) return 'Un instant';
-  if (jetes === 0) return coches > 0 ? `Tout ranger (${fichiers(coches)})` : 'Tout ranger';
-  return coches > 0 ? `Tout ranger (${coches}) et jeter (${jetes})` : `Mettre ${fichiers(jetes)} à la Corbeille`;
+  const ranger = coches < aRanger().length ? 'Ranger' : 'Tout ranger';
+  if (jetes === 0) return coches > 0 ? `${ranger} (${fichiers(coches)})` : ranger;
+  return coches > 0 ? `${ranger} (${coches}) et jeter (${jetes})` : `Mettre ${fichiers(jetes)} à la Corbeille`;
 }
 
 // ----- Le fichier montré en grand, à gauche
@@ -581,7 +598,8 @@ function visionneuse(liste) {
     aRangerIci ? trajet(nomDossier(f.dossier), nomDestination(f.cible)) : trajet(nomDossier(f.dossier), 'Corbeille, si tu le coches'),
     el('small', {}, `${aRangerIci ? pourquoi(f) : pourquoiSupprimer(f)}. ${tailleLisible(f.taille)}.`),
     aRangerIci && etat.apercu.mode === 'perso' && f.regle.par !== 'mot' && !f.regle.impose
-      ? boutonSimple('Toujours ranger comme ça', () => preparerRegle(f), { id: 'faire-regle' }) : null);
+      ? boutonSimple('Toujours ranger comme ça', () => preparerRegle(f), { id: 'faire-regle' }) : null,
+    aRangerIci ? boutonSimple('Ne plus proposer ce fichier', () => nePlusProposer([f]), { id: 'refuser-fichier' }) : null);
 }
 
 // ----- La liste, dossier par dossier
@@ -624,7 +642,8 @@ function groupeApercu(groupe, ouverts) {
         disabled: etat.occupe,
         onchange: (e) => changerFamille(famille, { nom: e.target.value }),
       })) : null,
-      famille ? boutonSimple('Ne pas créer ce dossier', () => changerFamille(famille, { active: false }), { id: `couper-${famille.id}` }) : null,
+      famille ? boutonSimple('Ne pas créer ce dossier', () => proposerDossier(famille.id, false), { id: `couper-${famille.id}` }) : null,
+      boutonSimple('Ne plus proposer', () => nePlusProposer(groupe.liste), { id: `refuser-${groupe.nom}`, title: 'Ces fichiers resteront où ils sont, et Tribio ne les proposera plus.' }),
       el('button', {
         id: `ranger-${groupe.nom}`,
         type: 'button',
@@ -642,7 +661,7 @@ function groupeApercu(groupe, ouverts) {
 
 const dossiersCoupes = () => etat.apercu.familles.filter((f) => !f.active).map((famille) => el('p', { className: 'sous' },
   el('small', {}, `Tu ne veux pas du dossier ${famille.id.replaceAll('\\', ' > ')} : ses fichiers vont avec les autres.`),
-  el('button', { id: `remettre-${famille.id}`, type: 'button', className: 'lien', disabled: etat.occupe, onclick: () => changerFamille(famille, { active: true }) }, 'Remettre ce dossier')));
+  el('button', { id: `remettre-${famille.id}`, type: 'button', className: 'lien', disabled: etat.occupe, onclick: () => proposerDossier(famille.id, true) }, 'Remettre ce dossier')));
 
 function ecranApercu() {
   const { mode, laisses, suppressions } = etat.apercu;
@@ -655,7 +674,7 @@ function ecranApercu() {
   return [
     carteBilan(),
     el('div', { className: 'collant' },
-      entete('Aperçu du rangement', etat.bilan ? 'Voici ce qui reste dans tes dossiers.' : "Rien n'a bougé. Décoche ce que tu veux laisser en place.",
+      entete('Aperçu du rangement', etat.bilan ? 'Voici ce qui reste dans tes dossiers.' : "Rien n'a bougé. Décoche ce que tu veux laisser pour plus tard.",
         el('button', {
           id: 'ranger',
           type: 'button',
@@ -669,9 +688,9 @@ function ecranApercu() {
       el('div', { className: 'liste' },
         deplacements.length > 0 ? el('section', { className: 'groupes' },
           el('div', { className: 'entete' },
-            el('small', { id: 'compte', role: 'status' }, `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${deplacements.length}`),
+            compteCoches(),
             boutonSimple(toutOuvert ? 'Tout replier' : 'Tout ouvrir', () => { etat.ouverts = new Set(toutOuvert ? [] : groupes.map((g) => g.cle)); afficher(); }, { id: 'tout-ouvrir' }),
-            boutonSimple(coches > 0 ? 'Tout décocher' : 'Tout cocher', () => { cocher(deplacements, coches === 0); afficher(); }, { id: 'tout' })),
+            boutonToutCocher()),
           groupes.map((g) => groupeApercu(g, ouverts)))
           : el('p', { className: 'carte' }, 'Aucun fichier à ranger dans les dossiers choisis.'),
         mode === 'perso' ? dossiersCoupes() : null,
@@ -693,21 +712,55 @@ function ligneHistorique(lot, element) {
     iconeFichier(element.nom),
     el('span', { className: 'nom', title: element.destination ?? element.source }, el('span', {}, element.nom), el('small', {}, trajet)),
     annulable
-      ? boutonSimple('Annuler', () => annuler(lot.id, element.id), { 'aria-label': `Annuler le déplacement de ${element.nom}` })
+      ? boutonSimple('Annuler', () => annuler(lot.id, [element.id]), { 'aria-label': `Annuler le déplacement de ${element.nom}` })
       : el('small', {}, element.type === 'corbeille' ? 'À récupérer dans la Corbeille' : 'Annulé'));
+}
+
+// Un dossier rangé, avec son bouton pour annuler ce dossier seulement. Ses fichiers se déplient.
+function dossierHistorique(lot, dossier, elements) {
+  const cle = `${lot.id}|${dossier}`;
+  const morceaux = dossier.split(/[\\/]/);
+  const [parent, nom] = morceaux.slice(-2);
+  const estDedans = morceaux.length > 4; // « C:\Users\Nom\Images » : le nom du compte ne dit rien
+  const annulables = elements.filter((e) => e.etat === 'fait');
+  const ouvert = etat.historiqueOuverts.has(cle);
+  const basculer = () => {
+    if (!etat.historiqueOuverts.delete(cle)) etat.historiqueOuverts.add(cle);
+    afficher();
+  };
+  return el('div', { className: 'groupe range' },
+    el('div', { className: 'tete' },
+      el('button', { id: `deplier-${cle}`, type: 'button', 'aria-expanded': String(ouvert), title: dossier, onclick: basculer },
+        dossierDessine({ dessin: aUnDessin(nom) ? nom : null }),
+        el('span', { className: 'nom' }, el('b', {}, nom), estDedans ? el('small', {}, `dans ${parent}`) : null),
+        el('small', { className: 'nombre' }, fichiers(elements.length)),
+        icone(ouvert ? 'haut' : 'bas', 14)),
+      annulables.length > 0
+        ? boutonSimple('Annuler ce dossier', () => annuler(lot.id, annulables.map((e) => e.id)), { id: `annuler-dossier-${cle}`, 'aria-label': `Annuler le rangement dans ${nom}` })
+        : el('small', {}, 'Annulé')),
+    ouvert ? el('ul', {}, elements.map((element) => ligneHistorique(lot, element))) : null);
+}
+
+function contenuDuLot(lot) {
+  const { deplacement = [], corbeille = [] } = Object.groupBy(lot.elements, (e) => e.type);
+  const parDossier = Map.groupBy(deplacement, (e) => e.destination.replace(/[\\/][^\\/]*$/, ''));
+  return [
+    ...[...parDossier].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([dossier, elements]) => dossierHistorique(lot, dossier, elements)),
+    corbeille.length > 0 ? el('ul', {}, corbeille.map((element) => ligneHistorique(lot, element))) : null,
+  ];
 }
 
 function ecranHistorique() {
   return [
     carteBilan(),
-    entete('Historique', 'Annuler remet le fichier là où il était.'),
+    entete('Historique', 'Chaque dossier rangé est ici. Annuler remet ses fichiers là où ils étaient, et retire les dossiers créés par Tribio s’ils sont vides.'),
     avertissements(),
     ...etat.historique.map((lot) => el('section', { className: 'carte' },
       el('div', { className: 'entete' },
         el('div', {}, el('h2', {}, dateLisible(lot.date))),
         lot.elements.some((e) => e.type === 'deplacement' && e.etat === 'fait')
           ? boutonSimple('Tout annuler', () => annuler(lot.id), { id: `annuler-${lot.id}` }) : null),
-      el('ul', {}, lot.elements.map((element) => ligneHistorique(lot, element))))),
+      contenuDuLot(lot))),
     etat.historique.length === 0 ? el('p', { className: 'carte' }, "Tribio n'a encore rien déplacé.") : null,
   ];
 }
@@ -911,18 +964,33 @@ function carteExceptions() {
       boutonAjouter('ajouter-exception', "Ajouter l'exception")));
 }
 
+const carteImages = () => el('section', { className: 'carte' },
+  el('label', { className: 'reglage' },
+    el('span', { className: 'nom' }, el('b', {}, 'Regarder ce que montrent les photos'),
+      el('small', {}, "Plage, animaux, nourriture… Tout se passe sur ton PC : aucune image n'est envoyée, et Tribio ne cherche pas à savoir qui est sur la photo.")),
+    interrupteur({
+      id: 'regarder-images',
+      checked: etat.apercu.images === 'regarder',
+      onchange: (e) => demander(async () => {
+        etat.imagesPretes = false;
+        await window.tribio.changerPreference('images', e.target.checked ? 'regarder' : 'ignorer');
+        etat.apercu = await window.tribio.apercu(etat.choix);
+      }),
+    })));
+
 function carteRefus() {
-  const { fichiers: nombre, familles } = etat.apercu.refus;
-  if (nombre === 0 && familles.length === 0) return null;
-  const refuses = [
-    nombre > 0 ? fichiers(nombre) : null,
-    familles.length > 0 ? `${familles.length > 1 ? 'les dossiers' : 'le dossier'} ${enListe(familles.map((id) => id.replaceAll('\\', ' > ')))}` : null,
-  ].filter(Boolean);
-  return el('section', { className: 'carte' },
-    el('h2', {}, 'Propositions refusées'),
+  const { fichiers: refuses, familles } = etat.apercu.refus;
+  if (refuses.length === 0 && familles.length === 0) return null;
+  const ligne = (visuel, nom, detail, action) => el('li', { className: 'ligne' }, visuel,
+    el('span', { className: 'nom' }, el('span', {}, nom), el('small', {}, detail)),
+    boutonSimple('Proposer à nouveau', action, { 'aria-label': `Proposer à nouveau ${nom}` }));
+  return el('section', { id: 'refus', className: 'carte' },
     el('div', { className: 'entete' },
-      el('div', {}, el('p', { className: 'discret' }, `Tribio ne propose plus : ${enListe(refuses)}.`)),
-      boutonSimple('Tout proposer à nouveau', () => { Object.values(etat.choix).forEach((c) => { delete c.active; }); reproposer(); }, { id: 'tout-reproposer' })));
+      el('div', {}, el('h2', {}, 'Ce que Tribio ne propose plus'), el('p', { className: 'discret' }, 'Parce que tu as cliqué sur « Ne plus proposer » ou « Ne pas créer ce dossier ».')),
+      boutonSimple('Tout proposer à nouveau', () => reproposer(), { id: 'tout-reproposer' })),
+    el('ul', {},
+      familles.map((id) => ligne(dossierDessine(), id.replaceAll('\\', ' > '), 'Dossier', () => proposerDossier(id, true))),
+      refuses.map(({ source, nom }) => ligne(iconeFichier(nom), nom, nomDuDossier(source), () => reproposer(source)))));
 }
 
 const ecranOptions = () => [
@@ -931,6 +999,7 @@ const ecranOptions = () => [
   el('section', { className: 'carte' }, el('h2', {}, 'Mode'), grandsChoixDuMode()),
   el('section', { className: 'carte' }, el('h2', {}, 'Dossiers à ranger'), choixDesDossiers()),
   carteExceptions(),
+  carteImages(),
   carteRefus(),
   cartePreference('theme', 'Thème', { sombre: 'Sombre', clair: 'Clair' }),
   cartePreference('couleur', 'Couleur', { vert: 'Vert', bleu: 'Bleu', orange: 'Orange' }),
@@ -963,7 +1032,7 @@ const ETAPES = [
   () => [
     el('h1', {}, "C'est toi qui décides"),
     el('ul', {},
-      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et les dates, et regroupe ce qui va ensemble.'),
+      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et les dates, regarde les photos, et regroupe ce qui va ensemble.'),
       ligneGuide('valide', 'Tu vérifies', 'Décoche ce que tu veux laisser. Rien ne bouge avant ton clic sur Ranger.'),
       ligneGuide('historique', 'Tu peux annuler', "Chaque déplacement est noté dans l'Historique.")),
   ],
@@ -974,7 +1043,7 @@ const premierChoix = () => el('div', { className: 'grands-choix' },
   el('button', { id: 'choix-essai', type: 'button', disabled: etat.occupe, onclick: () => demander(() => window.tribio.changerEssai(true)) },
     el('b', {}, 'Essayer avec de faux fichiers'), el('small', {}, 'Pour découvrir Tribio sans risque. Tes fichiers ne sont ni lus ni touchés.')),
   el('button', { id: 'choix-vrai', type: 'button', disabled: etat.occupe, onclick: () => demander(async () => { await analyser(); etat.etape = 1; }) },
-    el('b', {}, 'Commencer avec mes fichiers'), el('small', {}, 'Tribio regarde les noms, et rien ne bouge avant ton accord.')));
+    el('b', {}, 'Commencer avec mes fichiers'), el('small', {}, 'Tribio regarde les noms et les photos, et rien ne bouge avant ton accord.')));
 
 function ecranGuide() {
   const { etape } = etat;
@@ -1052,6 +1121,37 @@ demander(async () => {
     etat.etape = 1; // le premier choix est déjà fait
   }
   await analyser();
+});
+
+// ---------- Images ----------
+
+// À part des écrans : l'avancée change souvent, et la page ne doit pas bouger.
+function montrerImages() {
+  const { enCours, faites, total, panne } = etat.images;
+  const contenu = [];
+  if (enCours) contenu.push(el('b', {}, 'Tribio regarde tes photos'), el('small', {}, `${faites} sur ${total}. Tu peux continuer.`));
+  else if (etat.imagesPretes) {
+    contenu.push(el('b', {}, 'Photos regardées'), el('button', {
+      id: 'prendre-images', type: 'button', className: 'secondaire', onclick: () => prendreImages(true),
+    }, "Mettre à jour l'aperçu"));
+  } else if (panne) contenu.push(el('small', {}, "Tribio n'a pas réussi à regarder tes photos. Elles sont rangées d'après leur nom et leur date."));
+  document.getElementById('images').replaceChildren(...contenu);
+}
+
+// Refait les propositions avec ce que montrent les images. Dans l'aperçu, seulement après un clic :
+// rien ne doit changer au moment où l'utilisateur valide.
+function prendreImages(demande = false) {
+  if (etat.imagesPretes && !etat.occupe && (demande || etat.ecran !== 'apercu')) {
+    etat.imagesPretes = false;
+    demander(async () => { etat.apercu = await window.tribio.apercu(etat.choix); });
+  }
+  montrerImages();
+}
+
+window.tribio.quandImages((images) => {
+  if (etat.images.enCours && !images.enCours && images.faites > 0) etat.imagesPretes = true;
+  etat.images = images;
+  prendreImages();
 });
 
 // ---------- Mise à jour ----------

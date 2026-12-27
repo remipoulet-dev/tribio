@@ -1,0 +1,16 @@
+{
+  "plage": ["a photo of a beach", "a photo of the sea and the coast", "people swimming in the ocean", "a boat on the sea"],
+  "nature": ["a photo of mountains", "a landscape with hills and a forest", "a hiking trail in nature", "a photo of a lake surrounded by trees", "a snowy mountain"],
+  "nourriture": ["a photo of food on a plate", "a photo of a dessert or a cake", "a meal at a restaurant", "a photo of a drink in a glass"],
+  "animaux": ["a photo of a dog", "a photo of a cat", "a photo of a bird", "a photo of a horse", "a photo of an animal", "a photo of an insect"],
+  "fleurs": ["a close-up photo of a flower", "a photo of a garden with flowers", "a photo of a potted plant"],
+  "ville": ["a photo of a city street", "a photo of tall buildings", "a photo of a church or a monument", "a view of a city skyline"],
+  "vehicules": ["a photo of a car", "a photo of a motorcycle", "a photo of a truck", "a car race"],
+  "personnes": ["a portrait of a person", "a selfie", "a group photo of friends", "a photo of a child", "a family photo", "men in suits"],
+  "fetes": ["a concert with a singer on stage", "a crowd at a festival", "a wedding with a bride", "a birthday party with a cake and candles"],
+  "sport": ["people playing football", "a photo of a sports match", "a person skiing", "a person running a race", "people playing tennis"],
+  "papiers": ["a photo of a paper document", "a scanned letter with text", "a photo of a receipt", "handwritten notes on paper", "a page of a book", "an identity card"],
+  "captures": ["a screenshot of a phone app", "a screenshot of a computer program", "a screenshot of a website", "a screenshot of a chat conversation"],
+  "dessins": ["a cartoon drawing", "a pencil sketch", "a logo on a white background", "a digital illustration", "a comic strip", "a meme with text"],
+  "autre": ["a blurry photo", "a photo of an object on a table", "a photo of a room with furniture", "a photo of a product", "an abstract texture", "a photo of a tool", "a dark photo", "a photo of clothes", "a photo of a machine", "a photo of electronic components", "a photo of an airplane", "a photo of a sign", "a photo of a toy"]
+}
