@@ -167,14 +167,15 @@ async function verifier(page) {
 
   // Options : une exception.
   await dansLaPage("document.getElementById('menu-options').click()");
-  // Couper le regard sur les photos : seuls les noms et les dates comptent. Puis le remettre, sans tout regarder à nouveau.
+  // Couper le regard sur les photos : seuls les noms et les dates comptent. Ce qui a été vu est oublié. Puis le remettre.
   const sortesVues = "window.tribio.apercu({}).then((a) => a.deplacements.filter((d) => d.regle.vu).length)";
   await dansLaPage("document.getElementById('regarder-images').click()");
   await attendre(`${pret} && !document.getElementById('regarder-images').checked`);
   assert.equal(await dansLaPage(sortesVues), 0);
   await dansLaPage("document.getElementById('regarder-images').click()");
   await attendre(`${pret} && document.getElementById('regarder-images').checked`);
-  await attendre(`(await ${sortesVues}) === 2`);
+  const memoire = () => fs.readFileSync(path.join(racine, 'Réglages de Tribio', 'images-vues.json'), 'utf8');
+  await attendre(`(await ${sortesVues}) === 2`).catch((erreur) => { throw new Error(`${erreur.message}\n${memoire()}`); });
   await dansLaPage("document.getElementById('couleur-bleu').click()");
   await attendre(`${pret} && document.body.dataset.couleur === 'bleu'`);
   await dansLaPage("document.getElementById('theme-clair').click()");

@@ -34,9 +34,10 @@ function enPixels(image) {
 }
 
 async function ouvrirImage(chemin) {
-  const image = process.platform === 'linux'
-    ? nativeImage.createFromPath(chemin) // pour les essais
-    : await nativeImage.createThumbnailFromPath(chemin, { width: COTE * 2, height: COTE * 2 });
+  // Windows sait lire plus de formats et va plus vite, mais il refuse parfois, par exemple s'il prépare déjà cette miniature.
+  const miniature = process.platform === 'linux' ? null
+    : await nativeImage.createThumbnailFromPath(chemin, { width: COTE * 2, height: COTE * 2 }).catch(() => null);
+  const image = miniature && !miniature.isEmpty() ? miniature : nativeImage.createFromPath(chemin);
   if (image.isEmpty()) throw new Error('Image illisible');
   return image;
 }
