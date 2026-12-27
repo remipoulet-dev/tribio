@@ -13,7 +13,7 @@ const { chercherCopies } = require('./copies');
 const { fichiersProposables, proposerSuppressions } = require('../tri/suppressions');
 const { trouverType } = require('../tri/moteur');
 const { nomsTrouves, listerRegles } = require('../tri/regles-pretes');
-const { marquerRefuses, noterRefus } = require('./refus');
+const { marquerRefuses, proposerFamille, refuserFichiers, verifierRefus } = require('./refus');
 const { miniature } = require('./miniatures');
 const { Regard } = require('./regard');
 const { Historique } = require('./historique');
@@ -69,7 +69,7 @@ function brancherActions(page, dossierEssai = null) {
       listeRegles: listerRegles(fichiersProposables(lecture.fichiers, reglages.regles), reglages.regles),
       dossiers: dossiers.map((d) => ({ ...d, erreur: d.actif && lecture.erreurs.includes(d.chemin) })),
       attributsManquants: lecture.attributsManquants,
-      refus: { fichiers: reglages.refus.fichiers.length, familles: reglages.refus.familles },
+      refus: { fichiers: reglages.refus.fichiers.map((f) => ({ source: f.source, nom: path.basename(f.source) })), familles: reglages.refus.familles },
       ...construireApercu({
         fichiers: avecVues(marquerRefuses(lecture.fichiers, reglages.refus)),
         regles: reglages.regles,
@@ -108,31 +108,17 @@ function brancherActions(page, dossierEssai = null) {
     }
   }
 
-  // « enJeu » : les fichiers du seul dossier à ranger, ou rien pour tout ranger.
   // La fenêtre envoie seulement ce qui est coché. Les destinations viennent du dernier aperçu :
-  // ce qui est rangé est donc exactement ce qui a été montré.
-  repondre('tribio:ranger', (_evenement, coches, aJeter, enJeu) => seul(async () => {
+  // ce qui est rangé est donc exactement ce qui a été montré. Le reste sera proposé à nouveau.
+  repondre('tribio:ranger', (_evenement, coches, aJeter) => seul(() => {
     const jeter = new Set(aJeter);
     const garder = new Set(coches);
-    const concernes = enJeu === undefined ? null : new Set(enJeu);
-    const possibles = dernierApercu.deplacements.filter((d) => !jeter.has(d.source) && (concernes?.has(d.source) ?? true));
-    // Ce qui reste décoché est un refus. Sans rien de coché, on jette seulement : ce n'est pas un choix.
-    const laisses = garder.size > 0 ? possibles.filter((d) => !garder.has(d.source)) : [];
-    if (garder.size > 0) {
-      // Les dossiers pas encore rangés ne sont pas des refus.
-      const montre = concernes === null ? dernierApercu : {
-        deplacements: possibles,
-        familles: dernierApercu.familles.filter((f) => possibles.some((d) => d.regle.famille === f.id)),
-      };
-      enregistrer({ ...reglages, refus: noterRefus({ refus: reglages.refus, laisses, apercu: montre, fichiers: lecture.fichiers }) });
-    }
-    const resultat = await ranger({
-      deplacements: possibles.filter((d) => garder.has(d.source)),
+    return ranger({
+      deplacements: dernierApercu.deplacements.filter((d) => garder.has(d.source) && !jeter.has(d.source)),
       suppressions: dernierApercu.suppressions.filter((s) => jeter.has(s.source)),
       historique,
       mettreALaCorbeille: (chemin) => shell.trashItem(chemin),
     });
-    return { ...resultat, laisses: laisses.length };
   }));
 
   // Seulement pour le vrai Tribio installé, ni en mode essai ni pendant le développement.
@@ -161,10 +147,20 @@ function brancherActions(page, dossierEssai = null) {
 
   repondre('tribio:ouvrir-essai', async () => { if (dossierEssai) await shell.openPath(dossierEssai); });
 
+  repondre('tribio:ne-plus-proposer', (_evenement, sources) => {
+    const voulus = new Set(sources);
+    const deplacements = dernierApercu.deplacements.filter((d) => voulus.has(d.source));
+    enregistrer({ ...reglages, refus: refuserFichiers(reglages.refus, deplacements, lecture.fichiers) });
+  });
+
+  // Un dossier que Tribio ne doit plus créer (ou à nouveau) : ses fichiers vont avec les autres.
+  repondre('tribio:proposer-dossier', (_evenement, id, oui) => {
+    enregistrer({ ...reglages, refus: proposerFamille(reglages.refus, String(id), oui === true) });
+  });
+
   // Propose à nouveau un fichier refusé, ou tout si aucun n'est précisé.
   repondre('tribio:reproposer', (_evenement, source) => {
-    const refus = source === undefined
-      ? { fichiers: [], familles: [] }
+    const refus = source === undefined ? verifierRefus(null)
       : { ...reglages.refus, fichiers: reglages.refus.fichiers.filter((f) => f.source !== source) };
     enregistrer({ ...reglages, refus });
   });

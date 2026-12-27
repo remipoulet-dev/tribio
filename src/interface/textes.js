@@ -43,7 +43,7 @@ const RAISONS = {
   'exception': 'Dans tes exceptions',
   'type-inconnu': 'Type inconnu',
   'type-bloque': 'Ta règle : ne pas bouger',
-  'refuse': 'Tu as choisi de le laisser',
+  'refuse': 'Tu ne veux plus que Tribio le propose',
   'deja-range': 'Déjà au bon endroit',
   'destination-invalide': 'Dossier de destination introuvable',
   'destination-illisible': 'Dossier de destination illisible',

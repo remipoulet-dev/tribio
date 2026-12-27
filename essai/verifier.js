@@ -118,6 +118,15 @@ async function verifier(page) {
   assert.ok((await dansLaPage("document.querySelector('.visionneuse').textContent")).includes('facture-telephone.pdf'));
   assert.equal(await dansLaPage("document.getElementById('compte').textContent"), avantClic);
 
+  // « Ne plus proposer » retire le fichier, et Options permet de changer d'avis.
+  await dansLaPage("document.getElementById('refuser-fichier').click()");
+  await attendre(`${pret} && document.getElementById('compte').textContent.endsWith('sur ${total - 1}')`);
+  await dansLaPage("document.getElementById('menu-options').click()");
+  assert.ok((await dansLaPage("document.getElementById('refus').textContent")).includes('facture-telephone.pdf'));
+  await dansLaPage("document.querySelector('#refus li button').click()");
+  await attendre(`${pret} && !document.getElementById('refus')`);
+  await dansLaPage("document.getElementById('menu-apercu').click()");
+
   // Décocher un fichier.
   await dansLaPage("document.querySelector('.fichier .coche').click()");
   assert.ok((await texte()).includes(`${total - 1} fichiers cochés sur ${total}`));
@@ -221,14 +230,13 @@ async function verifier(page) {
     assert.ok(suppressions.includes('Installateur ou programme, là depuis 6 mois'), suppressions);
     await dansLaPage("document.querySelector('[id^=\"jeter-\"][id$=\"photo - Copie.jpg\"]').click()");
   }
-  // D'abord un seul dossier : les autres restent proposés, et ce qui y est décoché n'est pas un refus.
+  // D'abord un seul dossier : les autres restent proposés, et ce qui est décoché le reste.
   await dansLaPage("document.getElementById('tout-ouvrir').textContent === 'Tout ouvrir' && document.getElementById('tout-ouvrir').click()");
   await photographier('apercu-dossier.png');
   await dansLaPage("document.getElementById('ranger-Documents > Factures').click()");
   await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers rangés')`);
   assert.deepEqual(Object.keys(contenu()).filter((nom) => nom.startsWith('Documents/')), ['Documents/Factures/facture-electricite.pdf', 'Documents/Factures/facture-telephone.pdf']);
   assert.ok((await texte()).includes(`${total - 5} fichiers cochés sur ${total - 4}`) || jetes === 1, await texte());
-  assert.ok(!(await dansLaPage("document.getElementById('bilan').textContent")).includes('laissé'));
   await dansLaPage("document.querySelector('#bilan button').click()");
   await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers remis')`);
   assert.deepEqual(contenu(), avant, "L'annulation d'un seul dossier n'a pas tout remis en place");
@@ -239,14 +247,12 @@ async function verifier(page) {
   const bilan = await dansLaPage("document.getElementById('bilan').textContent");
   assert.ok(bilan.includes(`${total - 3 - jetes} fichiers rangés`), bilan);
   assert.ok(!/restés? en place/.test(bilan), bilan);
-  assert.ok(bilan.includes('Factures2 fichiers') && bilan.includes('1 fichier laissé en place'), bilan);
+  assert.ok(bilan.includes('Factures2 fichiers'), bilan);
   assert.equal(bilan.includes('seront libérés quand tu videras la Corbeille'), jetes === 1, bilan);
   await photographier('bilan.png');
-  // Le fichier décoché n'est plus proposé, même après une nouvelle analyse.
+  // Le fichier décoché est toujours proposé, et toujours décoché.
   await dansLaPage("document.getElementById('menu-accueil').click()");
-  assert.ok((await texte()).includes('Rien à ranger'), await texte());
-  await dansLaPage("document.getElementById('menu-apercu').click()");
-  assert.ok((await texte()).includes('Tu as choisi de le laisser'), await texte());
+  assert.ok((await texte()).includes('0 fichier coché sur 1'), await texte());
 
   const apres = contenu();
   assert.equal(Object.keys(apres).length, Object.keys(avant).length - jetes);
@@ -258,11 +264,10 @@ async function verifier(page) {
 
   // Tout annuler depuis l'historique.
   await dansLaPage("document.getElementById('menu-options').click()");
-  assert.ok((await texte()).includes('ne propose plus : 1 fichier et le dossier Vacances'), await texte());
+  assert.ok((await dansLaPage("document.getElementById('refus').textContent")).includes('Vacances'));
+  await photographier('options-refus.png');
   await dansLaPage("document.getElementById('tout-reproposer').click()");
   await attendre(`${pret} && !document.getElementById('tout-reproposer')`);
-  await dansLaPage("document.getElementById('menu-accueil').click()");
-  assert.ok((await texte()).includes('1 fichier à ranger'), await texte());
   await dansLaPage("document.getElementById('menu-historique').click()");
   // Un seul des dossiers rangés, puis le reste.
   await dansLaPage("document.querySelector('[id^=\"deplier-\"][id$=\"Factures\"]').click()");
@@ -277,21 +282,28 @@ async function verifier(page) {
   if (jetes) delete attendu['Téléchargements/photo - Copie.jpg'];
   assert.deepEqual(contenu(), attendu, "L'annulation n'a pas tout remis en place");
 
-  // Tout décocher, choisir un seul dossier, le ranger : il est dans l'historique, et les autres seront encore proposés.
+  // Tout décocher, choisir un seul dossier, le ranger, puis l'annuler : les autres sont toujours proposés, à chaque moment.
   await dansLaPage("document.getElementById('menu-accueil').click()");
+  const proposes = () => dansLaPage("document.getElementById('compte').textContent").then((compte) => Number(compte.split(' sur ')[1]));
+  const audepart = await proposes();
+  assert.ok(audepart > 20, await texte());
+  if (await dansLaPage("document.getElementById('tout').textContent") === 'Tout cocher') await dansLaPage("document.getElementById('tout').click()");
   await dansLaPage("document.getElementById('tout').click()");
   await dansLaPage("document.getElementById('carte-Documents > Factures').click()");
   await dansLaPage("document.getElementById('analyser').click()");
   await attendre(`${pret} && document.getElementById('ranger')?.textContent === 'Ranger (2 fichiers)'`);
   await dansLaPage("document.getElementById('ranger').click()");
   await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers rangés')`);
-  assert.ok(!(await dansLaPage("document.getElementById('bilan').textContent")).includes('laissé'));
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(racine, 'Réglages de Tribio', 'reglages.json'), 'utf8')).refus, { fichiers: [], familles: [] });
+  assert.equal(await proposes(), audepart - 2);
   await dansLaPage("document.getElementById('menu-historique').click()");
   await dansLaPage("document.querySelector('[id^=\"annuler-dossier-\"][id$=\"Factures\"]').click()");
   await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers remis')`);
   assert.deepEqual(contenu(), attendu, "L'annulation du dossier n'a pas tout remis en place");
   assert.deepEqual(fs.readdirSync(path.join(racine, 'Documents')), [], 'Des dossiers vides sont restés');
+  for (const ecran of ['accueil', 'apercu']) {
+    await dansLaPage(`document.getElementById('menu-${ecran}').click()`);
+    assert.equal(await proposes(), audepart, `Des propositions ont disparu : ${ecran}`);
+  }
 }
 
 app.on('web-contents-created', (_evenement, page) => {

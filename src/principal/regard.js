@@ -7,6 +7,7 @@ const { ecrireJson } = require('./ecrire-json');
 const { lireInfosPhoto } = require('./infos-photo');
 
 const COTE = 224; // taille des images attendues par le modèle
+const PETIT_FICHIER = 1024 * 1024;
 const TEXTES = path.join(__dirname, '..', '..', 'modele', 'textes.json');
 const VERSION = 1; // à augmenter si le modèle ou les thèmes changent : les images seront regardées à nouveau
 const ECHECS_MAXIMUM = 3; // de suite : le modèle ne marche pas sur ce PC
@@ -33,13 +34,22 @@ function enPixels(image) {
   return pixels;
 }
 
-async function ouvrirImage(chemin) {
-  // Windows sait lire plus de formats et va plus vite, mais il refuse parfois, par exemple s'il prépare déjà cette miniature.
-  const miniature = process.platform === 'linux' ? null
-    : await nativeImage.createThumbnailFromPath(chemin, { width: COTE * 2, height: COTE * 2 }).catch(() => null);
-  const image = miniature && !miniature.isEmpty() ? miniature : nativeImage.createFromPath(chemin);
-  if (image.isEmpty()) throw new Error('Image illisible');
-  return image;
+// Les petits fichiers sont lus en entier. Pour les grandes photos, la miniature de Windows va bien plus vite,
+// mais elle est parfois agrandie depuis une toute petite : dans ce cas, on lit aussi la photo.
+async function ouvrirImage({ chemin, taille }) {
+  const entiere = () => nativeImage.createFromPath(chemin); // JPEG et PNG seulement
+  const miniature = () => (process.platform === 'linux' ? nativeImage.createEmpty() // pas de miniatures ici, pour les essais
+    : nativeImage.createThumbnailFromPath(chemin, { width: COTE * 2, height: COTE * 2 }).catch(() => nativeImage.createEmpty()));
+  const assezGrande = (image) => Math.min(...Object.values(image.getSize())) >= COTE;
+
+  let reserve = null;
+  for (const lire of taille <= PETIT_FICHIER ? [entiere, miniature] : [miniature, entiere]) {
+    const image = await lire();
+    if (assezGrande(image)) return image;
+    if (!image.isEmpty()) reserve ??= image;
+  }
+  if (!reserve) throw new Error('Image illisible');
+  return reserve;
 }
 
 // Démarre oeil.js. « regarder » lui confie une image et renvoie sa réponse.
@@ -158,7 +168,7 @@ class Regard {
     let pixels;
     try {
       Object.assign(vue, await lireInfosPhoto(chemin));
-      pixels = enPixels(await ouvrirImage(chemin));
+      pixels = enPixels(await ouvrirImage({ chemin, taille: fichier.taille }));
     } catch {
       return vue; // abîmée, ouverte ailleurs ou d'un format inconnu : on garde ce qu'on a pu lire
     }

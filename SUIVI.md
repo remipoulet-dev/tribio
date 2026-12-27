@@ -215,6 +215,7 @@ Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scol
 **Aussi dans cette version**
 
 - « Tout cocher / Tout décocher » sur l'accueil comme dans l'aperçu. « À supprimer ? » n'est jamais concerné.
-- Après « Tout décocher », ce qui reste décoché est gardé pour plus tard : ce n'est pas un refus.
+- Décocher veut dire « pas cette fois » : le fichier reste proposé, même après un rangement ou une annulation. Pour ne plus le voir, il y a « Ne plus proposer ». La liste est dans Options, où l'on peut changer d'avis.
+- Avant, tout ce qui était décoché disparaissait des propositions. Ces refus notés à tort sont oubliés à la mise à jour, avec les dossiers coupés dans les anciennes versions.
 - L'Historique montre chaque dossier rangé, avec « Annuler ce dossier ». On peut toujours annuler un seul fichier ou tout le rangement.
 - Annuler retire aussi les dossiers créés par Tribio, s'ils sont vides. Ceux d'avant cette version restent : rien ne dit qui les a créés.
