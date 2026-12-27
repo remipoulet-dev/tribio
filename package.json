@@ -1,7 +1,7 @@
 {
   "name": "tribio",
   "productName": "Tribio",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Range les fichiers selon des règles choisies par l'utilisateur.",
   "author": "Rémi Poulet-Denecque",
@@ -25,7 +25,13 @@
     "productName": "Tribio",
     "copyright": "Développé par Rémi Poulet-Denecque",
     "files": [
-      "src/**/*"
+      "src/**/*",
+      "modele/**/*",
+      "!node_modules/{onnxruntime-common,flatbuffers,guid-typescript,long,platform,protobufjs,@protobufjs}/**",
+      "!node_modules/onnxruntime-web/{lib,docs}/**",
+      "!node_modules/onnxruntime-web/dist/**",
+      "node_modules/onnxruntime-web/dist/ort.wasm.min.js",
+      "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}"
     ],
     "electronLanguages": [
       "fr"
@@ -68,7 +74,8 @@
     ]
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "onnxruntime-web": "^1.31.1"
   },
   "misesAJour": {
     "adresses": [

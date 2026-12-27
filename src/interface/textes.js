@@ -43,7 +43,7 @@ const RAISONS = {
   'exception': 'Dans tes exceptions',
   'type-inconnu': 'Type inconnu',
   'type-bloque': 'Ta règle : ne pas bouger',
-  'refuse': 'Tu as choisi de le laisser',
+  'refuse': 'Tu ne veux plus que Tribio le propose',
   'deja-range': 'Déjà au bon endroit',
   'destination-invalide': 'Dossier de destination introuvable',
   'destination-illisible': 'Dossier de destination illisible',
@@ -98,7 +98,8 @@ export const REFUS = {
 export function pourquoi({ nom, nomFinal, regle, type }) {
   if (nom !== nomFinal) return `Ce nom existe déjà : deviendra « ${nomFinal} »`;
   if (regle.par === 'mot') return `Contient le mot « ${regle.valeur} »`;
-  if (regle.par === 'famille' && regle.valeur === null) return `Date ${regle.anneeProbable ? 'du fichier, à vérifier' : 'écrite dans le nom'}`;
+  if (regle.vu) return `${regle.vu}${regle.anneeProbable ? ". Année d'après la date du fichier, à vérifier" : ''}`;
+  if (regle.par === 'famille' && regle.valeur === null) return `Date ${regle.anneeProbable ? 'du fichier, à vérifier' : 'écrite dans le nom ou dans la photo'}`;
   if (regle.par === 'famille') return `Va avec les autres « ${regle.valeur} »${regle.anneeProbable ? ". Année d'après la date du fichier, à vérifier" : ''}`;
   return `Type : ${type}`;
 }

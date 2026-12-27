@@ -16,7 +16,7 @@ const CONTENU = {
     'photo.jpg', 'billets-train.pdf', 'hôtel-réservation.pdf', 'cours-maths.pdf', 'CV_2026.docx', 'facture-electricite.pdf',
     'chorale-concert.mp4', 'chorale-partition.pdf', 'chanson.mp3', 'installation-lecteur.exe', 'sauvegarde.zip',
     'cours-histoire.pdf.crdownload', 'maison.blend', 'vieux-programme.exe',
-    'attestation-domicile.pdf', 'demande_pieces_justificatives.pdf',
+    'attestation-domicile.pdf', 'demande_pieces_justificatives.pdf', 'IMG_0412.png', 'IMG_0413.png',
   ],
   Images: ['photo.jpg'],
   Documents: [],
@@ -24,19 +24,50 @@ const CONTENU = {
   Musique: [],
 };
 
-// De vraies petites photos, toutes différentes : un ciel, un soleil et une mer inventés.
+// De vraies petites images, toutes différentes : des taches de lumière floues, où il n'y a rien à reconnaître.
 function fausseImage(numero, png) {
-  const cote = 120;
+  const cote = 240;
   const pixels = Buffer.alloc(cote * cote * 4, 255);
-  const teinte = (numero * 47) % 200;
+  const taches = [0, 1, 2, 3].map((i) => ({
+    x: (numero * 53 + i * 97) % cote, y: (numero * 31 + i * 71) % cote, couleur: [(numero * 47 + i * 90) % 256, (numero * 29 + i * 130) % 256, (numero * 83 + i * 60) % 256],
+  }));
   for (let i = 0; i < cote * cote; i += 1) {
-    const x = i % cote;
-    const y = Math.floor(i / cote);
-    const soleil = (x - 80) ** 2 + (y - 35) ** 2 < 300;
-    pixels.set(soleil ? [90, 210, 255] : y > 75 ? [160, 120, teinte] : [255 - y, 200 - teinte / 2, teinte], i * 4); // bleu, vert, rouge
+    const poids = taches.map(({ x, y }) => Math.exp(-(((i % cote) - x) ** 2 + (Math.floor(i / cote) - y) ** 2) / 6000) + 0.001);
+    const total = poids.reduce((a, b) => a + b);
+    pixels.set([0, 1, 2].map((c) => taches.reduce((somme, { couleur }, t) => somme + couleur[c] * poids[t], 0) / total), i * 4);
   }
   const image = nativeImage.createFromBitmap(pixels, { width: cote, height: cote });
   return png ? image.toPNG() : image.toJPEG(80);
+}
+
+// Une fausse conversation sur un téléphone : son nom ne dit rien, mais Tribio doit voir que c'est une capture d'écran.
+function fausseConversation(numero) {
+  const largeur = 240;
+  const hauteur = 420;
+  const pixels = Buffer.alloc(largeur * hauteur * 4, 255);
+  const remplir = (x, y, l, h, couleur) => {
+    for (let j = y; j < y + h; j += 1) for (let i = x; i < x + l; i += 1) pixels.set(couleur, (j * largeur + i) * 4);
+  };
+  const [bleu, blanc, gris, vert, encre] = [[150, 90, 20], [255, 255, 255], [235, 235, 235], [200, 248, 220], [70, 70, 70]];
+  remplir(0, 0, largeur, 44, bleu);
+  remplir(12, 14, 16, 16, blanc);
+  remplir(40, 14, 90, 7, blanc);
+  let y = 58;
+  for (let bulle = 0; bulle < 6; bulle += 1) {
+    const envoyee = (bulle + numero) % 2 === 1;
+    const l = 110 + ((bulle * 37 + numero * 23) % 70);
+    const h = 34 + ((bulle * 13 + numero) % 3) * 10;
+    const x = envoyee ? largeur - l - 10 : 10;
+    remplir(x, y, l, h, envoyee ? vert : gris);
+    for (let ligne = y + 8; ligne < y + h - 6; ligne += 10) {
+      for (let mot = x + 8; mot < x + l - 24; mot += 18) remplir(mot, ligne, 8 + ((mot + ligne) % 3) * 3, 4, encre);
+    }
+    y += h + 10;
+  }
+  remplir(0, hauteur - 40, largeur, 40, gris);
+  remplir(12, hauteur - 30, largeur - 60, 20, blanc);
+  remplir(largeur - 38, hauteur - 32, 24, 24, bleu);
+  return nativeImage.createFromBitmap(pixels, { width: largeur, height: hauteur }).toPNG();
 }
 
 // Fait croire que le fichier est là depuis 200 jours.
@@ -56,8 +87,10 @@ function creerFauxPc() {
     fs.mkdirSync(path.join(racine, dossier));
     noms.forEach((nom, i) => {
       const image = /\.(jpg|png)$/.exec(nom);
-      fs.writeFileSync(path.join(racine, dossier, nom), image
-        ? fausseImage(dossier.length + i, image[1] === 'png') : `${dossier} ${nom} `.repeat(100 * (i + 1)));
+      let contenu = `${dossier} ${nom} `.repeat(100 * (i + 1));
+      if (nom.startsWith('IMG_')) contenu = fausseConversation(i);
+      else if (image) contenu = fausseImage(dossier.length + i, image[1] === 'png');
+      fs.writeFileSync(path.join(racine, dossier, nom), contenu);
     });
   }
   const telechargements = path.join(racine, 'Téléchargements');

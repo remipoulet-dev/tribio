@@ -1,13 +1,18 @@
-// Retient ce que l'utilisateur a refusé, pour ne plus le lui proposer.
+// Retient ce que l'utilisateur ne veut plus voir proposé. C'est toujours un clic exprès (« Ne plus proposer ») :
+// décocher un fichier veut seulement dire « pas cette fois ».
 // Un fichier est reconnu à son emplacement, sa taille et sa date : s'il change, il est proposé à nouveau.
 const path = require('node:path');
 
 const source = (f) => path.join(f.dossier, f.nom);
 const empreinte = (f) => [f.source, f.taille, f.modifieLe].join('|');
 
+// Jusqu'à la version 0.10.0, tout fichier décoché devenait un refus. Ceux-là sont oubliés, pour être proposés à nouveau.
+const VOULUS = 'voulus';
+
 function verifierRefus(brut) {
-  const liste = (valeur) => (Array.isArray(valeur) ? valeur : []);
+  const liste = (valeur) => (brut?.sorte === VOULUS && Array.isArray(valeur) ? valeur : []);
   return {
+    sorte: VOULUS,
     fichiers: liste(brut?.fichiers).filter((f) => typeof f?.source === 'string'),
     familles: liste(brut?.familles).filter((id) => typeof id === 'string'),
   };
@@ -18,31 +23,20 @@ function marquerRefuses(fichiers, refus) {
   return fichiers.map((f) => (connus.has(empreinte({ ...f, source: source(f) })) ? { ...f, estRefuse: true } : f));
 }
 
-/**
- * Au moment de ranger : ce qui était décoché est un refus.
- * laisses : les déplacements décochés ; apercu : le dernier montré ; fichiers : tout ce qui a été lu
- */
-function noterRefus({ refus, laisses, apercu, fichiers }) {
-  const presents = new Set(fichiers.map(source));
-  const dossiersLus = new Set(fichiers.map((f) => f.dossier));
-  // On oublie les fichiers disparus, sauf ceux des dossiers qui n'ont pas été lus cette fois.
-  const anciens = refus.fichiers.filter((f) => presents.has(f.source) || !dossiersLus.has(path.dirname(f.source)));
-  const nouveaux = laisses.map(({ source: s, taille, modifieLe }) => ({ source: s, taille, modifieLe }));
+// deplacements : ceux à ne plus proposer ; lus : tous les fichiers de la dernière analyse
+function refuserFichiers(refus, deplacements, lus) {
+  const presents = new Set(lus.map(source));
+  const dossiersLus = new Set(lus.map((f) => f.dossier));
+  const nouveaux = deplacements.map(({ source: s, taille, modifieLe }) => ({ source: s, taille, modifieLe }));
   const remplaces = new Set(nouveaux.map((f) => f.source));
-
-  const decoches = new Set(laisses);
-  const montrees = new Set(apercu.familles.map((f) => f.id));
-  const refusees = apercu.familles.filter((famille) => {
-    if (famille.parRegle) return false; // la règle de l'utilisateur reste valable
-    // Refuser un dossier refuse ses sous-dossiers : il faut donc que tout soit décoché, eux compris.
-    const membres = apercu.deplacements.filter((d) => d.regle.famille === famille.id || d.regle.famille?.startsWith(`${famille.id}\\`));
-    return !famille.active || (membres.length > 0 && membres.every((d) => decoches.has(d)));
-  }).map((f) => f.id);
-
-  return {
-    fichiers: [...anciens.filter((f) => !remplaces.has(f.source)), ...nouveaux],
-    familles: [...refus.familles.filter((id) => !montrees.has(id)), ...refusees],
-  };
+  // On oublie les fichiers disparus, sauf ceux des dossiers qui n'ont pas été lus cette fois.
+  const anciens = refus.fichiers.filter((f) => !remplaces.has(f.source) && (presents.has(f.source) || !dossiersLus.has(path.dirname(f.source))));
+  return { ...refus, fichiers: [...anciens, ...nouveaux] };
 }
 
-module.exports = { verifierRefus, marquerRefuses, noterRefus };
+function proposerFamille(refus, id, oui) {
+  const autres = refus.familles.filter((autre) => autre !== id);
+  return { ...refus, familles: oui ? autres : [...autres, id] };
+}
+
+module.exports = { verifierRefus, marquerRefuses, refuserFichiers, proposerFamille };

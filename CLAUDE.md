@@ -12,6 +12,7 @@ Tribio est une application Windows (Electron) qui range les fichiers selon des r
 
 - Ne jamais supprimer ni écraser un fichier. Si le nom existe déjà : "photo (1).jpg".
 - Seule exception, décidée le 26 décembre 2026 : un fichier que l'utilisateur coche lui-même dans « À supprimer ? » va à la Corbeille de Windows. Rien n'est coché d'avance, jamais d'effacement définitif, et si la Corbeille refuse, le fichier reste en place et c'est signalé.
+- Dossiers, demandé le 27 décembre 2026 : une annulation retire les dossiers que Tribio a créés lui-même (notés dans l'historique), seulement s'ils sont vides et sans suppression récursive. Jamais un autre dossier.
 - Rien ne bouge avant que l'utilisateur ait validé l'aperçu.
 - Chaque déplacement est noté et peut être annulé.
 - Ne pas toucher aux raccourcis, dossiers, fichiers cachés ou système, ni aux téléchargements en cours.

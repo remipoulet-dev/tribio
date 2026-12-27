@@ -10,6 +10,7 @@ const PREFERENCES = {
   mode: ['auto', 'perso'],
   couleur: ['vert', 'bleu', 'orange'],
   theme: ['sombre', 'clair'],
+  images: ['regarder', 'ignorer'], // regarder ce que montrent les photos, ou seulement leur nom et leur date
   guide: ['a-voir', 'vu'],
 };
 

@@ -1,4 +1,4 @@
-// Retrouve la date d'un fichier : celle écrite dans son nom d'abord, sinon celle donnée par Windows.
+// Retrouve la date d'un fichier : celle écrite dans son nom d'abord, puis celle de la prise de vue, sinon celle donnée par Windows.
 const { win32: chemin } = require('node:path');
 const { decouper, simplifier } = require('./noms');
 
@@ -62,7 +62,7 @@ function lireAnnee(nom, maintenant) {
 
 /**
  * Donne une date à chaque fichier : Map fichier → { date, sure, annee, anneeSure }.
- * « date » et « annee » sont null si rien n'est fiable, « sure » dit si c'est écrit dans le nom.
+ * « date » et « annee » sont null si rien n'est fiable, « sure » dit si c'est écrit dans le nom ou dans la photo.
  * Des fichiers copiés tous ensemble (changement de PC) portent la date de la copie : elle ne dit rien.
  */
 function daterFichiers(fichiers, maintenant) {
@@ -73,7 +73,9 @@ function daterFichiers(fichiers, maintenant) {
     const nombre = Number.isFinite(f.modifieLe) ? parJour.get(jourDe(f)).length : 0;
     const fiable = nombre > 0 && !(nombre >= COPIES_EN_MASSE && nombre > connus.length / 2);
     const modifie = fiable ? new Date(f.modifieLe) : null;
-    const ecrite = lireDansLeNom(f.nom, modifie, maintenant);
+    const [a, m, j] = (f.vue?.priseLe ?? '').split('-').map(Number);
+    const prise = j ? creerDate(a, m, j, maintenant) : null;
+    const ecrite = lireDansLeNom(f.nom, modifie, maintenant) ?? prise;
     const date = ecrite ?? modifie;
     const anneeEcrite = ecrite?.getFullYear() ?? lireAnnee(f.nom, maintenant);
     return [f, { date, sure: ecrite !== null, annee: anneeEcrite ?? date?.getFullYear() ?? null, anneeSure: anneeEcrite !== null }];
