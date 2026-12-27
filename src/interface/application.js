@@ -23,7 +23,9 @@ const etat = {
   message: null,
   choix: {}, // familles renommées ou coupées
   decoches: new Set(), // chemins des fichiers à laisser en place
+  unParUn: false, // après « Tout décocher » : ce qui reste décoché est pour plus tard, ce n'est pas un refus
   aJeter: new Set(), // chemins des fichiers à mettre à la Corbeille
+  historiqueOuverts: new Set(), // dossiers dépliés dans l'historique
   bilan: null, // résultat du dernier rangement ou de la dernière annulation
   historique: [],
   brouillon: { mot: '', base: 'documents', sousDossier: '', exception: '' }, // ce qui est en train d'être écrit
@@ -72,7 +74,7 @@ const ranger = (groupe) => demander(async () => {
   const resultat = await window.tribio.ranger(
     liste.filter(estCoche).map((d) => d.source),
     groupe ? [] : [...etat.aJeter],
-    groupe && liste.map((d) => d.source),
+    groupe || etat.unParUn ? liste.filter((d) => groupe || estCoche(d)).map((d) => d.source) : undefined,
   );
   const faits = [
     resultat.ranges > 0 ? pluriel(resultat.ranges, 'fichier rangé', 'fichiers rangés') : null,
@@ -89,6 +91,7 @@ const ranger = (groupe) => demander(async () => {
     Object.values(etat.choix).forEach((choix) => { delete choix.active; }); // les refus sont retenus, voir refus.js
   }
   cocher(liste, true);
+  if (!groupe) etat.unParUn = false;
   await analyser();
   etat.bilan.faits = etat.historique.find((lot) => lot.id === resultat.lot)?.elements.filter((e) => e.etat === 'fait') ?? [];
 }).then(() => window.scrollTo(0, 0));
@@ -99,8 +102,9 @@ const reproposer = (source) => demander(async () => {
   await analyser();
 });
 
-const annuler = (idLot, idElement) => demander(async () => {
-  const { remis, refus } = await window.tribio.annuler(idLot, idElement);
+// Annule tout un rangement, ou seulement certains fichiers (« ids »).
+const annuler = (idLot, ids) => demander(async () => {
+  const { remis, refus } = await window.tribio.annuler(idLot, ids);
   etat.bilan = {
     titre: remis > 0 ? `${pluriel(remis, 'fichier remis', 'fichiers remis')} en place` : "Aucun fichier n'a bougé",
     refus,
@@ -299,6 +303,13 @@ const poids = (liste) => tailleLisible(liste.reduce((total, f) => total + f.tail
 function cocher(liste, oui) {
   liste.forEach((d) => (oui ? etat.decoches.delete(d.source) : etat.decoches.add(d.source)));
 }
+
+// Le même sur l'accueil et dans l'aperçu. « À supprimer ? » n'est jamais concerné.
+const compteCoches = () => el('small', { id: 'compte', role: 'status' }, `${pluriel(nombreCoches(), 'fichier coché', 'fichiers cochés')} sur ${aRanger().length}`);
+const boutonToutCocher = () => {
+  const rien = nombreCoches() === 0;
+  return boutonSimple(rien ? 'Tout cocher' : 'Tout décocher', () => { cocher(aRanger(), rien); etat.unParUn = !rien; afficher(); }, { id: 'tout' });
+};
 
 const cocheDossier = ({ nom, liste }, proprietes = {}) => {
   const gardes = liste.filter(estCoche).length;
@@ -501,6 +512,7 @@ function ecranAccueil() {
       el('div', { className: 'liste' },
         auto ? null : choixDesDossiers(),
         barreDePlace(),
+        groupes.length > 0 ? el('div', { className: 'entete tout-cocher' }, compteCoches(), boutonToutCocher()) : null,
         groupes.length > 0 ? el('div', { className: 'colonnes titres', 'aria-hidden': 'true' },
           el('span', {}, 'Dossier'), el('span', { className: 'facultatif' }, 'Pourquoi'),
           el('span', { className: 'nombre' }, 'Fichiers'), el('span', { className: 'nombre' }, 'Taille')) : null,
@@ -543,8 +555,9 @@ function restent(laisses) {
 
 function texteRanger(coches, jetes) {
   if (etat.occupe) return 'Un instant';
-  if (jetes === 0) return coches > 0 ? `Tout ranger (${fichiers(coches)})` : 'Tout ranger';
-  return coches > 0 ? `Tout ranger (${coches}) et jeter (${jetes})` : `Mettre ${fichiers(jetes)} à la Corbeille`;
+  const ranger = coches < aRanger().length ? 'Ranger' : 'Tout ranger';
+  if (jetes === 0) return coches > 0 ? `${ranger} (${fichiers(coches)})` : ranger;
+  return coches > 0 ? `${ranger} (${coches}) et jeter (${jetes})` : `Mettre ${fichiers(jetes)} à la Corbeille`;
 }
 
 // ----- Le fichier montré en grand, à gauche
@@ -677,9 +690,9 @@ function ecranApercu() {
       el('div', { className: 'liste' },
         deplacements.length > 0 ? el('section', { className: 'groupes' },
           el('div', { className: 'entete' },
-            el('small', { id: 'compte', role: 'status' }, `${pluriel(coches, 'fichier coché', 'fichiers cochés')} sur ${deplacements.length}`),
+            compteCoches(),
             boutonSimple(toutOuvert ? 'Tout replier' : 'Tout ouvrir', () => { etat.ouverts = new Set(toutOuvert ? [] : groupes.map((g) => g.cle)); afficher(); }, { id: 'tout-ouvrir' }),
-            boutonSimple(coches > 0 ? 'Tout décocher' : 'Tout cocher', () => { cocher(deplacements, coches === 0); afficher(); }, { id: 'tout' })),
+            boutonToutCocher()),
           groupes.map((g) => groupeApercu(g, ouverts)))
           : el('p', { className: 'carte' }, 'Aucun fichier à ranger dans les dossiers choisis.'),
         mode === 'perso' ? dossiersCoupes() : null,
@@ -701,21 +714,55 @@ function ligneHistorique(lot, element) {
     iconeFichier(element.nom),
     el('span', { className: 'nom', title: element.destination ?? element.source }, el('span', {}, element.nom), el('small', {}, trajet)),
     annulable
-      ? boutonSimple('Annuler', () => annuler(lot.id, element.id), { 'aria-label': `Annuler le déplacement de ${element.nom}` })
+      ? boutonSimple('Annuler', () => annuler(lot.id, [element.id]), { 'aria-label': `Annuler le déplacement de ${element.nom}` })
       : el('small', {}, element.type === 'corbeille' ? 'À récupérer dans la Corbeille' : 'Annulé'));
+}
+
+// Un dossier rangé, avec son bouton pour annuler ce dossier seulement. Ses fichiers se déplient.
+function dossierHistorique(lot, dossier, elements) {
+  const cle = `${lot.id}|${dossier}`;
+  const morceaux = dossier.split(/[\\/]/);
+  const [parent, nom] = morceaux.slice(-2);
+  const estDedans = morceaux.length > 4; // « C:\Users\Nom\Images » : le nom du compte ne dit rien
+  const annulables = elements.filter((e) => e.etat === 'fait');
+  const ouvert = etat.historiqueOuverts.has(cle);
+  const basculer = () => {
+    if (!etat.historiqueOuverts.delete(cle)) etat.historiqueOuverts.add(cle);
+    afficher();
+  };
+  return el('div', { className: 'groupe range' },
+    el('div', { className: 'tete' },
+      el('button', { id: `deplier-${cle}`, type: 'button', 'aria-expanded': String(ouvert), title: dossier, onclick: basculer },
+        dossierDessine({ dessin: aUnDessin(nom) ? nom : null }),
+        el('span', { className: 'nom' }, el('b', {}, nom), estDedans ? el('small', {}, `dans ${parent}`) : null),
+        el('small', { className: 'nombre' }, fichiers(elements.length)),
+        icone(ouvert ? 'haut' : 'bas', 14)),
+      annulables.length > 0
+        ? boutonSimple('Annuler ce dossier', () => annuler(lot.id, annulables.map((e) => e.id)), { id: `annuler-dossier-${cle}`, 'aria-label': `Annuler le rangement dans ${nom}` })
+        : el('small', {}, 'Annulé')),
+    ouvert ? el('ul', {}, elements.map((element) => ligneHistorique(lot, element))) : null);
+}
+
+function contenuDuLot(lot) {
+  const { deplacement = [], corbeille = [] } = Object.groupBy(lot.elements, (e) => e.type);
+  const parDossier = Map.groupBy(deplacement, (e) => e.destination.replace(/[\\/][^\\/]*$/, ''));
+  return [
+    ...[...parDossier].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([dossier, elements]) => dossierHistorique(lot, dossier, elements)),
+    corbeille.length > 0 ? el('ul', {}, corbeille.map((element) => ligneHistorique(lot, element))) : null,
+  ];
 }
 
 function ecranHistorique() {
   return [
     carteBilan(),
-    entete('Historique', 'Annuler remet le fichier là où il était.'),
+    entete('Historique', 'Chaque dossier rangé est ici. Annuler remet ses fichiers là où ils étaient, et retire les dossiers créés par Tribio s’ils sont vides.'),
     avertissements(),
     ...etat.historique.map((lot) => el('section', { className: 'carte' },
       el('div', { className: 'entete' },
         el('div', {}, el('h2', {}, dateLisible(lot.date))),
         lot.elements.some((e) => e.type === 'deplacement' && e.etat === 'fait')
           ? boutonSimple('Tout annuler', () => annuler(lot.id), { id: `annuler-${lot.id}` }) : null),
-      el('ul', {}, lot.elements.map((element) => ligneHistorique(lot, element))))),
+      contenuDuLot(lot))),
     etat.historique.length === 0 ? el('p', { className: 'carte' }, "Tribio n'a encore rien déplacé.") : null,
   ];
 }

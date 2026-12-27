@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('tribio', {
   reproposer: (source) => ipcRenderer.invoke('tribio:reproposer', source),
   miniature: (source, grande) => ipcRenderer.invoke('tribio:miniature', source, grande),
   historique: () => ipcRenderer.invoke('tribio:historique'),
-  annuler: (idLot, idElement) => ipcRenderer.invoke('tribio:annuler', idLot, idElement),
+  annuler: (idLot, ids) => ipcRenderer.invoke('tribio:annuler', idLot, ids),
   changerPreference: (nom, valeur) => ipcRenderer.invoke('tribio:changer-preference', nom, valeur),
   essayerMots: (mots) => ipcRenderer.invoke('tribio:essayer-mots', mots),
   changerRegles: (regles) => ipcRenderer.invoke('tribio:changer-regles', regles),

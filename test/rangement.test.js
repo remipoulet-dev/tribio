@@ -111,12 +111,52 @@ test('annuler remet tout en place, même après avoir relancé Tribio', async (t
   await lancer(pc.historique(), [pc.fiche('Bureau/a.jpg', 'Images/a.jpg'), pc.fiche('Bureau/b.jpg', 'Images/b (1).jpg')]);
   const historique = pc.historique();
   const [lot] = historique.lister();
-  assert.deepEqual(await annuler({ historique, idLot: lot.id, idElement: lot.elements[0].id }), { remis: 1, refus: [] });
+  assert.deepEqual(await annuler({ historique, idLot: lot.id, ids: [lot.elements[0].id] }), { remis: 1, refus: [] });
   assert.ok(pc.existe('Bureau/a.jpg') && !pc.existe('Bureau/b.jpg'));
   assert.deepEqual(await annuler({ historique, idLot: lot.id }), { remis: 1, refus: [] });
   assert.equal(pc.lire('Bureau/b.jpg'), 'Bureau/b.jpg');
   assert.deepEqual(pc.historique().lister()[0].elements.map((e) => e.etat), ['annule', 'annule']);
   assert.deepEqual(await annuler({ historique, idLot: lot.id }), { remis: 0, refus: [] });
+});
+
+test('annuler retire les dossiers créés par Tribio, seulement s’ils sont vides', async (t) => {
+  const pc = fauxPc(t, ['Bureau/a.pdf', 'Bureau/b.pdf', 'Bureau/c.jpg', 'Bureau/d.pdf', 'Documents/ancien.txt']);
+  fs.mkdirSync(pc.chemin('Images/Vide avant'), { recursive: true });
+  const { lot } = await lancer(pc.historique(), [
+    pc.fiche('Bureau/a.pdf', 'Documents/Cours/2025/a.pdf'), pc.fiche('Bureau/b.pdf', 'Documents/Cours/b.pdf'),
+    pc.fiche('Bureau/c.jpg', 'Images/Vide avant/c.jpg'), pc.fiche('Bureau/d.pdf', 'Documents/Achats/d.pdf'),
+  ]);
+  const historique = pc.historique(); // après avoir relancé Tribio
+  const annulerUn = (nom) => annuler({ historique, idLot: lot, ids: historique.lots[0].elements.filter((e) => e.nom === nom).map((e) => e.id) });
+  await annulerUn('a.pdf');
+  assert.deepEqual([pc.existe('Documents/Cours/2025'), pc.existe('Documents/Cours/b.pdf')], [false, true]);
+  pc.ecrire('Documents/Achats/.caché'); // ajouté par l'utilisateur
+  await annuler({ historique, idLot: lot });
+  assert.deepEqual(['Documents/Cours', 'Documents', 'Images/Vide avant', 'Documents/Achats/.caché'].map(pc.existe), [false, true, true, true]);
+});
+
+test('un dossier utilisé par deux rangements est retiré avec le dernier', async (t) => {
+  const pc = fauxPc(t, ['Bureau/a.pdf', 'Bureau/b.pdf']);
+  const historique = pc.historique();
+  const premier = await lancer(historique, [pc.fiche('Bureau/a.pdf', 'Documents/Cours/a.pdf')]);
+  const second = await lancer(historique, [pc.fiche('Bureau/b.pdf', 'Documents/Cours/b.pdf')]);
+  await annuler({ historique, idLot: premier.lot });
+  assert.equal(pc.existe('Documents/Cours/b.pdf'), true);
+  await annuler({ historique, idLot: second.lot });
+  assert.equal(pc.existe('Documents/Cours'), false);
+});
+
+test('un dossier refait par l’utilisateur, ou venant d’un ancien historique, est laissé', async (t) => {
+  const pc = fauxPc(t, ['Bureau/a.pdf', 'Bureau/b.pdf']);
+  const historique = pc.historique();
+  const { lot } = await lancer(historique, [pc.fiche('Bureau/a.pdf', 'Documents/Cours/a.pdf')]);
+  historique.lots[0].dossiersCrees.forEach((d) => { d.creeLe -= 5000; }); // ce n'est plus le même dossier
+  await annuler({ historique, idLot: lot });
+  assert.equal(pc.existe('Documents/Cours'), true);
+  const ancien = await lancer(historique, [pc.fiche('Bureau/b.pdf', 'Documents/Achats/b.pdf')]);
+  delete historique.lots[0].dossiersCrees;
+  await annuler({ historique, idLot: ancien.lot });
+  assert.equal(pc.existe('Documents/Achats'), true);
 });
 
 test('annuler n’écrase pas un nouveau fichier arrivé entre-temps', async (t) => {

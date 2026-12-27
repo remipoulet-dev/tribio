@@ -13,6 +13,9 @@ test('la sorte la plus proche est choisie, et rien si Tribio hésite', () => {
   assert.equal(choisirSorte([2, 0.1, 0], textes), 'plage');
   assert.equal(choisirSorte([1, 1, 0], textes), null);
   assert.equal(choisirSorte([0, 0, 1], textes), null);
+  // Il faut être plus sûr pour une capture d'écran.
+  const ecart = (sorte) => choisirSorte([1, 0], [{ sorte, vecteur: [1, 0] }, { sorte: 'autre', vecteur: [0.985, 0] }]); // sûr à 82 %
+  assert.deepEqual([ecart('plage'), ecart('captures')], ['plage', null]);
 });
 
 test('plusieurs phrases sur le même thème s’additionnent', () => {

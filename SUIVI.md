@@ -211,3 +211,10 @@ Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scol
 - OpenAI conseille d'essayer son modèle sur chaque usage avant de s'en servir. C'est la raison des mesures ci-dessus, et de l'aperçu à valider.
 - Le lieu des photos n'est pas utilisé : trouver le nom d'une ville demanderait Internet.
 - Un thème demande au moins 2 images de la même année.
+
+**Aussi dans cette version**
+
+- « Tout cocher / Tout décocher » sur l'accueil comme dans l'aperçu. « À supprimer ? » n'est jamais concerné.
+- Après « Tout décocher », ce qui reste décoché est gardé pour plus tard : ce n'est pas un refus.
+- L'Historique montre chaque dossier rangé, avec « Annuler ce dossier ». On peut toujours annuler un seul fichier ou tout le rangement.
+- Annuler retire aussi les dossiers créés par Tribio, s'ils sont vides. Ceux d'avant cette version restent : rien ne dit qui les a créés.

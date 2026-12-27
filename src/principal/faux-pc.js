@@ -24,16 +24,17 @@ const CONTENU = {
   Musique: [],
 };
 
-// De vraies petites photos, toutes différentes : un ciel, un soleil et une mer inventés.
+// De vraies petites images, toutes différentes : des taches de lumière floues, où il n'y a rien à reconnaître.
 function fausseImage(numero, png) {
-  const cote = 120;
+  const cote = 240;
   const pixels = Buffer.alloc(cote * cote * 4, 255);
-  const teinte = (numero * 47) % 200;
+  const taches = [0, 1, 2, 3].map((i) => ({
+    x: (numero * 53 + i * 97) % cote, y: (numero * 31 + i * 71) % cote, couleur: [(numero * 47 + i * 90) % 256, (numero * 29 + i * 130) % 256, (numero * 83 + i * 60) % 256],
+  }));
   for (let i = 0; i < cote * cote; i += 1) {
-    const x = i % cote;
-    const y = Math.floor(i / cote);
-    const soleil = (x - 80) ** 2 + (y - 35) ** 2 < 300;
-    pixels.set(soleil ? [90, 210, 255] : y > 75 ? [160, 120, teinte] : [255 - y, 200 - teinte / 2, teinte], i * 4); // bleu, vert, rouge
+    const poids = taches.map(({ x, y }) => Math.exp(-(((i % cote) - x) ** 2 + (Math.floor(i / cote) - y) ** 2) / 6000) + 0.001);
+    const total = poids.reduce((a, b) => a + b);
+    pixels.set([0, 1, 2].map((c) => taches.reduce((somme, { couleur }, t) => somme + couleur[c] * poids[t], 0) / total), i * 4);
   }
   const image = nativeImage.createFromBitmap(pixels, { width: cote, height: cote });
   return png ? image.toPNG() : image.toJPEG(80);

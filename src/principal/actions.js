@@ -176,8 +176,8 @@ function brancherActions(page, dossierEssai = null) {
 
   repondre('tribio:historique', () => historique.lister());
 
-  repondre('tribio:annuler', (_evenement, idLot, idElement) => (
-    seul(() => annuler({ historique, idLot, idElement }))
+  repondre('tribio:annuler', (_evenement, idLot, ids) => (
+    seul(() => annuler({ historique, idLot, ids }))
   ));
 
   repondre('tribio:changer-preference', (_evenement, nom, valeur) => {

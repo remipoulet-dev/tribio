@@ -273,3 +273,12 @@ section.a-propos { flex-direction: row; align-items: center; gap: 16px; }
   .accueil { grid-template-columns: minmax(0, 1fr); }
   .volet { position: static; min-height: 0; max-height: none; margin-top: 16px; padding: 12px 0; border-left: 0; border-top: 1px solid var(--trait); }
 }
+
+/* Historique : un bloc par dossier rangé. */
+.range { padding: 0; border-top: 1px solid var(--trait); }
+.range > .tete { gap: 8px; padding-left: 0; }
+.range > .tete > button:first-child { padding-left: 4px; }
+.range > .tete > .secondaire { flex: none; min-height: 32px; margin: 6px 0; padding: 0 12px; border: 1px solid var(--trait); background: var(--carte2); }
+.range .tete .nom { display: flex; flex-direction: column; }
+.range > ul { padding-left: 26px; }
+.tout-cocher { flex-wrap: nowrap; margin-bottom: -6px; padding: 0 8px; }

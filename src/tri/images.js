@@ -22,6 +22,7 @@ const SORTES = {
 };
 
 const CONFIANCE_MINIMUM = 0.7; // en dessous, Tribio hésite : il ne dit rien
+const CONFIANCE_CAPTURES = 0.9; // le modèle en voit souvent à tort : dessins simples, objets avec un écran
 const PRECISION = 100; // réglage du modèle : écarte plus ou moins les réponses proches
 
 /**
@@ -37,7 +38,7 @@ function choisirSorte(vecteur, textes) {
   const parSorte = new Map();
   textes.forEach(({ sorte }, i) => parSorte.set(sorte, (parSorte.get(sorte) ?? 0) + poids[i] / total));
   const [sorte, confiance] = [...parSorte].reduce((a, b) => (b[1] > a[1] ? b : a));
-  return confiance >= CONFIANCE_MINIMUM && Object.hasOwn(SORTES, sorte) ? sorte : null;
+  return confiance >= (sorte === 'captures' ? CONFIANCE_CAPTURES : CONFIANCE_MINIMUM) && Object.hasOwn(SORTES, sorte) ? sorte : null;
 }
 
 const CAPTURES = ['capture', 'screenshot', 'screen shot', 'screen recording'];

@@ -69,6 +69,16 @@ async function verifier(page) {
   assert.equal(await dansLaPage("document.getElementById('carte-Documents > Vacances').indeterminate"), true);
   await dansLaPage(`${plage}.click()`);
 
+  // Tout décocher puis tout recocher, avec le même résultat dans l'aperçu. Rien n'est coché dans « À supprimer ? ».
+  await dansLaPage("document.getElementById('tout').click()");
+  assert.ok((await texte()).includes(`0 fichier coché sur ${total}`), await texte());
+  await dansLaPage("document.getElementById('menu-apercu').click()");
+  assert.equal(await dansLaPage("document.getElementById('tout').textContent"), 'Tout cocher');
+  await dansLaPage("document.getElementById('tout').click()");
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  assert.ok((await texte()).includes(`${total} fichiers cochés sur ${total}`), await texte());
+  assert.equal(await dansLaPage("document.querySelectorAll('[id^=\"jeter-\"]:checked').length"), 0);
+
   const carteVacances = "document.getElementById('carte-Documents > Vacances')";
   await dansLaPage(`${carteVacances}.click()`);
   assert.ok((await texte()).includes(`${total - 4} fichiers choisis`), await texte());
@@ -253,12 +263,34 @@ async function verifier(page) {
   await dansLaPage("document.getElementById('menu-accueil').click()");
   assert.ok((await texte()).includes('1 fichier à ranger'), await texte());
   await dansLaPage("document.getElementById('menu-historique').click()");
+  // Un seul des dossiers rangés, puis le reste.
+  await dansLaPage("document.querySelector('[id^=\"deplier-\"][id$=\"Factures\"]').click()");
+  assert.ok((await texte()).includes('facture-telephone.pdf'), await texte());
   await photographier('historique.png');
-  await dansLaPage("document.querySelector('[id^=\"annuler-\"]').click()");
-  await attendre(`${pret} && document.getElementById('bilan')`);
+  await dansLaPage("document.querySelector('[id^=\"annuler-dossier-\"][id$=\"Factures\"]').click()");
+  await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers remis')`);
+  assert.ok('Bureau/facture-telephone.pdf' in contenu() && 'Documents/Carnet/notes.txt' in contenu());
+  await dansLaPage("document.querySelector('[id^=\"annuler-\"]:not([id^=\"annuler-dossier-\"])').click()");
+  await attendre(`${pret} && document.getElementById('bilan') && !document.querySelector('[id^="annuler-"]')`);
   const attendu = { ...avant };
   if (jetes) delete attendu['Téléchargements/photo - Copie.jpg'];
   assert.deepEqual(contenu(), attendu, "L'annulation n'a pas tout remis en place");
+
+  // Tout décocher, choisir un seul dossier, le ranger : il est dans l'historique, et les autres seront encore proposés.
+  await dansLaPage("document.getElementById('menu-accueil').click()");
+  await dansLaPage("document.getElementById('tout').click()");
+  await dansLaPage("document.getElementById('carte-Documents > Factures').click()");
+  await dansLaPage("document.getElementById('analyser').click()");
+  await attendre(`${pret} && document.getElementById('ranger')?.textContent === 'Ranger (2 fichiers)'`);
+  await dansLaPage("document.getElementById('ranger').click()");
+  await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers rangés')`);
+  assert.ok(!(await dansLaPage("document.getElementById('bilan').textContent")).includes('laissé'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(racine, 'Réglages de Tribio', 'reglages.json'), 'utf8')).refus, { fichiers: [], familles: [] });
+  await dansLaPage("document.getElementById('menu-historique').click()");
+  await dansLaPage("document.querySelector('[id^=\"annuler-dossier-\"][id$=\"Factures\"]').click()");
+  await attendre(`${pret} && document.getElementById('bilan')?.textContent.startsWith('2 fichiers remis')`);
+  assert.deepEqual(contenu(), attendu, "L'annulation du dossier n'a pas tout remis en place");
+  assert.deepEqual(fs.readdirSync(path.join(racine, 'Documents')), [], 'Des dossiers vides sont restés');
 }
 
 app.on('web-contents-created', (_evenement, page) => {
