@@ -4,6 +4,12 @@ Application Windows qui range les fichiers du Bureau et des Téléchargements se
 
 Pour l'instant, Tribio analyse les dossiers choisis, montre un aperçu, range ce que tu coches et peut tout annuler. Les règles, les exceptions, le thème et la couleur se changent dans l'application. L'avancement est dans [SUIVI.md](SUIVI.md) et le projet complet dans [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md).
 
+## Ce que montrent les photos
+
+Tribio regarde aussi les images pour les ranger : plage, animaux, nourriture, captures d'écran, papiers… Tout se passe sur le PC, aucune image n'est envoyée, et il ne cherche pas à savoir qui est sur la photo. Quand il hésite, il range par date. Cela se coupe dans Options.
+
+Le modèle utilisé est CLIP ViT-B/32 d'OpenAI ([licence MIT](modele/LICENCE.txt)), exécuté par ONNX Runtime.
+
 ## En images
 
 Ces images montrent de faux fichiers.
@@ -26,7 +32,7 @@ Ces images montrent de faux fichiers.
 
 ## Installer Tribio
 
-1. Se connecter à GitHub, ouvrir le dernier essai réussi dans [Actions](https://github.com/remipoulet-dev/tribio/actions/workflows/essai-windows.yml) et télécharger `Tribio-Setup-….exe`, tout en bas de la page. Plus tard, il sera dans [Releases](https://github.com/remipoulet-dev/tribio/releases).
+1. Ouvrir [la dernière version](https://github.com/remipoulet-dev/tribio/releases/latest) et télécharger `Tribio-Setup-….exe`.
 2. L'ouvrir. Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Au premier lancement, choisir **Essayer avec de faux fichiers** pour découvrir sans risque.
 

@@ -33,6 +33,8 @@ const etat = {
   ouverts: null, // dossiers dépliés dans l'aperçu ; null : seulement le premier
   regarde: null, // le fichier montré en grand dans l'aperçu
   grande: { cle: null, adresse: null }, // sa grande image
+  images: { enCours: false, faites: 0, total: 0, panne: false }, // où en est le regard sur les images
+  imagesPretes: false, // les images ont été regardées, mais ce qui est affiché date d'avant
   etape: 0, // du guide de départ
 };
 
@@ -53,9 +55,11 @@ async function demander(action) {
   }
   etat.occupe = false;
   afficher();
+  prendreImages();
 }
 
 async function analyser() {
+  etat.imagesPretes = false;
   etat.apercu = await window.tribio.analyser(etat.choix);
   etat.historique = await window.tribio.historique();
   const encoreProposes = new Set(etat.apercu.suppressions.map((s) => s.source));
@@ -112,6 +116,7 @@ function allerA(nom) {
   afficher();
   window.scrollTo(0, 0);
   ecran.focus();
+  prendreImages();
 }
 
 const lancerAnalyse = () => demander(async () => {
@@ -318,8 +323,11 @@ function parDestination(deplacements) {
     // « Documents > Cours > Anglais » s'affiche « Anglais, dans Cours ».
     const parties = nom.split(' > ');
     const dans = parties.slice(regle.parDate ? 0 : 1, -1).join(' > ');
-    const mots = [...new Set(liste.map((d) => d.regle.valeur).filter((mot) => mot !== null))].slice(0, 3).join(', ');
-    const raisons = { mot: `Ta règle : ${mots}`, famille: (regle.parDate ? ["D'après la date", mots].filter(Boolean).join(', ') : `Mots repérés : ${mots}`) + (liste.some((d) => d.regle.anneeProbable) ? ', année à vérifier' : ''), type: `Type : ${regle.valeur}` };
+    const differents = (valeurs) => [...new Set(valeurs.filter((valeur) => valeur !== null))].slice(0, 3).join(', ');
+    const mots = differents(liste.map((d) => d.regle.valeur));
+    const vus = differents(liste.map((d) => d.regle.vu ?? null));
+    const indices = [vus, regle.parDate ? "D'après la date" : '', regle.parDate ? mots : mots && `Mots repérés : ${mots}`].filter(Boolean).join(', ');
+    const raisons = { mot: `Ta règle : ${mots}`, famille: indices + (liste.some((d) => d.regle.anneeProbable) ? ', année à vérifier' : ''), type: `Type : ${regle.valeur}` };
     return {
       nom, liste, cle: regle.famille ?? nom, famille: regle.famille, court: parties.at(-1), dans: regle.famille ? dans : '', raison: raisons[regle.par], par: regle.par,
     };
@@ -496,7 +504,7 @@ function ecranAccueil() {
         groupes.length > 0 ? el('div', { className: 'colonnes titres', 'aria-hidden': 'true' },
           el('span', {}, 'Dossier'), el('span', { className: 'facultatif' }, 'Pourquoi'),
           el('span', { className: 'nombre' }, 'Fichiers'), el('span', { className: 'nombre' }, 'Taille')) : null,
-        groupeDeLignes('Par sujet', "Dossiers proposés d'après les noms et les dates. Décoche ce que tu ne veux pas.",
+        groupeDeLignes('Par sujet', "Dossiers proposés d'après les noms, les dates et ce que montrent les photos. Décoche ce que tu ne veux pas.",
           groupes.filter((g) => g.par !== 'type').map((g) => ligneDossier(g, ouvert))),
         groupeDeLignes('Par type', 'Le reste, selon la sorte de fichier.',
           groupes.filter((g) => g.par === 'type').map((g) => ligneDossier(g, ouvert))),
@@ -911,6 +919,20 @@ function carteExceptions() {
       boutonAjouter('ajouter-exception', "Ajouter l'exception")));
 }
 
+const carteImages = () => el('section', { className: 'carte' },
+  el('label', { className: 'reglage' },
+    el('span', { className: 'nom' }, el('b', {}, 'Regarder ce que montrent les photos'),
+      el('small', {}, "Plage, animaux, nourriture… Tout se passe sur ton PC : aucune image n'est envoyée, et Tribio ne cherche pas à savoir qui est sur la photo.")),
+    interrupteur({
+      id: 'regarder-images',
+      checked: etat.apercu.images === 'regarder',
+      onchange: (e) => demander(async () => {
+        etat.imagesPretes = false;
+        await window.tribio.changerPreference('images', e.target.checked ? 'regarder' : 'ignorer');
+        etat.apercu = await window.tribio.apercu(etat.choix);
+      }),
+    })));
+
 function carteRefus() {
   const { fichiers: nombre, familles } = etat.apercu.refus;
   if (nombre === 0 && familles.length === 0) return null;
@@ -931,6 +953,7 @@ const ecranOptions = () => [
   el('section', { className: 'carte' }, el('h2', {}, 'Mode'), grandsChoixDuMode()),
   el('section', { className: 'carte' }, el('h2', {}, 'Dossiers à ranger'), choixDesDossiers()),
   carteExceptions(),
+  carteImages(),
   carteRefus(),
   cartePreference('theme', 'Thème', { sombre: 'Sombre', clair: 'Clair' }),
   cartePreference('couleur', 'Couleur', { vert: 'Vert', bleu: 'Bleu', orange: 'Orange' }),
@@ -963,7 +986,7 @@ const ETAPES = [
   () => [
     el('h1', {}, "C'est toi qui décides"),
     el('ul', {},
-      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et les dates, et regroupe ce qui va ensemble.'),
+      ligneGuide('loupe', 'Tribio regarde', 'Il lit les noms et les dates, regarde les photos, et regroupe ce qui va ensemble.'),
       ligneGuide('valide', 'Tu vérifies', 'Décoche ce que tu veux laisser. Rien ne bouge avant ton clic sur Ranger.'),
       ligneGuide('historique', 'Tu peux annuler', "Chaque déplacement est noté dans l'Historique.")),
   ],
@@ -974,7 +997,7 @@ const premierChoix = () => el('div', { className: 'grands-choix' },
   el('button', { id: 'choix-essai', type: 'button', disabled: etat.occupe, onclick: () => demander(() => window.tribio.changerEssai(true)) },
     el('b', {}, 'Essayer avec de faux fichiers'), el('small', {}, 'Pour découvrir Tribio sans risque. Tes fichiers ne sont ni lus ni touchés.')),
   el('button', { id: 'choix-vrai', type: 'button', disabled: etat.occupe, onclick: () => demander(async () => { await analyser(); etat.etape = 1; }) },
-    el('b', {}, 'Commencer avec mes fichiers'), el('small', {}, 'Tribio regarde les noms, et rien ne bouge avant ton accord.')));
+    el('b', {}, 'Commencer avec mes fichiers'), el('small', {}, 'Tribio regarde les noms et les photos, et rien ne bouge avant ton accord.')));
 
 function ecranGuide() {
   const { etape } = etat;
@@ -1052,6 +1075,37 @@ demander(async () => {
     etat.etape = 1; // le premier choix est déjà fait
   }
   await analyser();
+});
+
+// ---------- Images ----------
+
+// À part des écrans : l'avancée change souvent, et la page ne doit pas bouger.
+function montrerImages() {
+  const { enCours, faites, total, panne } = etat.images;
+  const contenu = [];
+  if (enCours) contenu.push(el('b', {}, 'Tribio regarde tes photos'), el('small', {}, `${faites} sur ${total}. Tu peux continuer.`));
+  else if (etat.imagesPretes) {
+    contenu.push(el('b', {}, 'Photos regardées'), el('button', {
+      id: 'prendre-images', type: 'button', className: 'secondaire', onclick: () => prendreImages(true),
+    }, "Mettre à jour l'aperçu"));
+  } else if (panne) contenu.push(el('small', {}, "Tribio n'a pas réussi à regarder tes photos. Elles sont rangées d'après leur nom et leur date."));
+  document.getElementById('images').replaceChildren(...contenu);
+}
+
+// Refait les propositions avec ce que montrent les images. Dans l'aperçu, seulement après un clic :
+// rien ne doit changer au moment où l'utilisateur valide.
+function prendreImages(demande = false) {
+  if (etat.imagesPretes && !etat.occupe && (demande || etat.ecran !== 'apercu')) {
+    etat.imagesPretes = false;
+    demander(async () => { etat.apercu = await window.tribio.apercu(etat.choix); });
+  }
+  montrerImages();
+}
+
+window.tribio.quandImages((images) => {
+  if (etat.images.enCours && !images.enCours && images.faites > 0) etat.imagesPretes = true;
+  etat.images = images;
+  prendreImages();
 });
 
 // ---------- Mise à jour ----------

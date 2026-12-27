@@ -14,13 +14,19 @@ async function essayerTribio(programme, options = []) {
 
   const bilan = await dansLaPage(`(async () => {
     const { deplacements, essai } = await window.tribio.analyser({});
+    let vues = 0; // images reconnues à ce qu'elles montrent
+    for (let i = 0; i < 120 && vues === 0; i += 1) {
+      await new Promise((suite) => { setTimeout(suite, 500); });
+      vues = (await window.tribio.apercu({})).deplacements.filter((d) => d.regle.vu).length;
+    }
     const { lot, ranges, refus } = await window.tribio.ranger(deplacements.map((d) => d.source), []);
     const annulation = await window.tribio.annuler(lot);
-    return { essai, prevus: deplacements.length, ranges, refus, remis: annulation.remis };
+    return { essai, vues, prevus: deplacements.length, ranges, refus, remis: annulation.remis };
   })()`);
   console.log(bilan);
   assert.equal(bilan.essai, true);
   assert.ok(bilan.prevus > 15);
+  assert.ok(bilan.vues >= 2, "Les images n'ont pas été reconnues");
   assert.deepEqual([bilan.ranges, bilan.remis, bilan.refus], [bilan.prevus, bilan.prevus, []]);
   await dansLaPage('setTimeout(() => window.close())');
   await attendre('la fermeture', () => fetch(`http://127.0.0.1:${PORT}/json`).then(() => false, () => true));

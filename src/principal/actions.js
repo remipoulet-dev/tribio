@@ -11,9 +11,11 @@ const { lireDossiers } = require('./lecture');
 const { construireApercu } = require('./apercu');
 const { chercherCopies } = require('./copies');
 const { fichiersProposables, proposerSuppressions } = require('../tri/suppressions');
+const { trouverType } = require('../tri/moteur');
 const { nomsTrouves, listerRegles } = require('../tri/regles-pretes');
 const { marquerRefuses, noterRefus } = require('./refus');
 const { miniature } = require('./miniatures');
+const { Regard } = require('./regard');
 const { Historique } = require('./historique');
 const { ranger, annuler } = require('./rangement');
 const { suivreMisesAJour } = require('./mises-a-jour');
@@ -31,6 +33,15 @@ function brancherActions(page, dossierEssai = null) {
   let suppressions = [];
   let dernierApercu = null;
   const historique = new Historique(path.join(app.getPath('userData'), 'historique.json'));
+
+  const prevenir = (nom, valeur) => BrowserWindow.getAllWindows().forEach((fenetre) => fenetre.webContents.send(nom, valeur));
+  const regard = new Regard(path.join(app.getPath('userData'), 'images-vues.json'), (etat) => prevenir('tribio:images', etat));
+
+  // Continue après la réponse à la fenêtre, qui est prévenue de l'avancée.
+  // Une photo gardée seulement en ligne (OneDrive) serait téléchargée : on n'y touche pas.
+  const regarderImages = () => regard.regarder(reglages.images !== 'regarder' ? [] : fichiersProposables(lecture.fichiers, reglages.regles)
+    .filter((f) => f.estEnLigne === false && trouverType(f.nom, reglages.regles.types)?.nom === 'Images'));
+  const avecVues = (fichiers) => (reglages.images === 'regarder' ? fichiers.map((f) => ({ ...f, vue: regard.vue(f) })) : fichiers);
 
   function repondre(nom, action) {
     ipcMain.handle(nom, (evenement, ...valeurs) => {
@@ -60,7 +71,7 @@ function brancherActions(page, dossierEssai = null) {
       attributsManquants: lecture.attributsManquants,
       refus: { fichiers: reglages.refus.fichiers.length, familles: reglages.refus.familles },
       ...construireApercu({
-        fichiers: marquerRefuses(lecture.fichiers, reglages.refus),
+        fichiers: avecVues(marquerRefuses(lecture.fichiers, reglages.refus)),
         regles: reglages.regles,
         emplacements,
         choix: choix ?? {},
@@ -79,6 +90,7 @@ function brancherActions(page, dossierEssai = null) {
     suppressions = proposerSuppressions({
       proposables, groupesDeCopies: await chercherCopies(proposables), maintenant: Date.now(),
     });
+    regarderImages();
     return apercu(choix);
   });
 
@@ -89,6 +101,7 @@ function brancherActions(page, dossierEssai = null) {
     if (occupe) throw new Error('Un rangement est déjà en cours');
     occupe = true;
     try {
+      await regard.arreter(); // une image ouverte ne pourrait pas être déplacée
       return await action();
     } finally {
       occupe = false;
@@ -126,7 +139,7 @@ function brancherActions(page, dossierEssai = null) {
   let versionPrete = null;
   const suivi = app.isPackaged && dossierEssai === null ? suivreMisesAJour((prete) => {
     versionPrete = prete;
-    BrowserWindow.getAllWindows().forEach((fenetre) => fenetre.webContents.send('tribio:version-prete', prete));
+    prevenir('tribio:version-prete', prete);
   }) : null;
   repondre('tribio:version-prete', () => versionPrete);
 
@@ -171,6 +184,7 @@ function brancherActions(page, dossierEssai = null) {
     if (!Object.hasOwn(PREFERENCES, nom) || !PREFERENCES[nom].includes(valeur)) throw new Error('Préférence inconnue');
     enregistrer({ ...reglages, [nom]: valeur });
     appliquerTheme();
+    if (nom === 'images') regarderImages();
   });
 
   // Pendant qu'une règle s'écrit : les fichiers déjà analysés qu'elle concernerait.

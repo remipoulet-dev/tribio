@@ -1,6 +1,6 @@
 # Cahier des charges de Tribio
 
-> **Changement du 26 décembre 2026 :** le travail se fait sur GitHub, dans le dépôt privé `remipoulet-dev/tribio`, et non plus dans `Documents/tribio`.
+> **Changement du 26 décembre 2026 :** le travail se fait sur GitHub, dans le dépôt `remipoulet-dev/tribio` (public depuis le 27 décembre 2026), et non plus dans `Documents/tribio`.
 >
 > **Ajout du 26 décembre 2026 :** Tribio se met à jour tout seul depuis les versions publiées sur GitHub. C'est son seul usage d'Internet, et rien n'est envoyé sur les fichiers de l'utilisateur.
 >
@@ -57,7 +57,7 @@ Rangement automatique, icône près de l'horloge, lancement avec Windows, tri pa
 
 ## GITHUB
 
-- Dépôt privé "tribio" sur mon compte remipoulet-dev.
+- Dépôt "tribio" (public depuis le 27 décembre 2026) sur mon compte remipoulet-dev.
 - Email Git : 374028725+remipoulet-dev@users.noreply.github.com, jamais mon adresse d'école.
 - Après chaque étape : mettre à jour SUIVI.md, commit et push.
 - Jamais de push --force, ni de mot de passe, clé ou fichier .env dans Git.

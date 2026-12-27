@@ -1,6 +1,6 @@
 # Suivi de Tribio
 
-**Où on en est :** étape 7 en cours. L'installateur s'installe sur le PC de Rémi. Son premier retour a donné un tri plus malin, décrit tout en bas.
+**Où on en est :** les 7 étapes sont faites et Tribio se met à jour tout seul. Les derniers ajouts sont décrits tout en bas.
 
 | Étape | Contenu | État |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scol
 
 **À savoir**
 
-- Le dépôt doit être public : une clé GitHub dans l'application pourrait être volée. Tant qu'il est privé, Tribio marche normalement mais ne trouve pas de mise à jour.
+- Le dépôt doit être public : une clé GitHub dans l'application pourrait être volée.
 - L'adresse du dépôt est dans `package.json`, « build.publish ».
 - Une version sans les mises à jour (0.7 ou 0.8) doit être remplacée une dernière fois à la main.
 
@@ -188,3 +188,26 @@ Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scol
 - Chaque sujet est décrit dans `src/tri/themes.js` : ses mots, ses sortes et l'ordre de ses sous-dossiers (`plan`). Ajouter un sujet ne demande pas de changer le code.
 - Une année demande au moins 4 fichiers dans le sujet, dont 2 de cette année. Une sorte demande au moins 2 fichiers. Pour les cours, l'année est toujours créée.
 - La règle « facture » reste valable : Tribio ajoute seulement des sous-dossiers.
+
+## Les images selon ce qu'elles montrent (version 0.11.0)
+
+**Fait**
+
+- Tribio regarde les images et regroupe celles qui montrent la même chose : « Images > 2025 > Plage et mer ». L'aperçu dit pourquoi : « On y voit la plage ou la mer ».
+- Treize thèmes : plage, nature, nourriture, animaux, fleurs, ville, véhicules, personnes, fêtes, sport, papiers en photo, captures d'écran, dessins et logos.
+- Captures d'écran et images reçues par messagerie reconnues aussi à leur nom.
+- La date de la prise de vue, écrite dans la photo, sert à trouver l'année.
+- Le regard se fait pendant que l'utilisateur continue. Dans l'aperçu, rien ne change sans un clic sur « Mettre à jour l'aperçu ». Tout se coupe dans Options.
+- Aucune image envoyée, aucune personne reconnue. Une image gardée seulement en ligne n'est pas regardée.
+
+**Mesuré, sur 700 images libres de droits (Open Images)**
+
+- Tribio donne un thème à un peu plus d'une image sur deux, et ne dit rien pour les autres. Quand il répond, il se trompe environ 3 fois sur 100, surtout en voyant des captures d'écran là où il n'y en a pas (compté à l'œil sur les réponses qui ne suivaient pas les étiquettes).
+- Un tiers de seconde par image, une seule fois : ce qui a été vu est retenu dans `images-vues.json`, avec les réglages.
+
+**À savoir**
+
+- Le modèle est dans `modele/`, il se refabrique avec `outils/preparer-modele.py`. Les thèmes sont dans `src/tri/images.js` et `outils/textes-images.json`.
+- OpenAI conseille d'essayer son modèle sur chaque usage avant de s'en servir. C'est la raison des mesures ci-dessus, et de l'aperçu à valider.
+- Le lieu des photos n'est pas utilisé : trouver le nom d'une ville demanderait Internet.
+- Un thème demande au moins 2 images de la même année.

@@ -15,7 +15,7 @@ const contenu = () => Object.fromEntries(fs.readdirSync(racine, { recursive: tru
   .map((nom) => [nom.replaceAll('\\', '/'), fs.readFileSync(path.join(racine, nom), 'utf8')]));
 const avant = contenu();
 // Sous Windows, « cache.pdf » est un fichier caché : il ne doit pas être proposé.
-const total = process.platform === 'win32' ? 26 : 27;
+const total = process.platform === 'win32' ? 28 : 29;
 
 const pause = (ms) => new Promise((suite) => { setTimeout(suite, ms); });
 
@@ -23,7 +23,7 @@ async function verifier(page) {
   const dansLaPage = (code) => page.executeJavaScript(code);
   const attendre = async (condition) => {
     for (let essai = 0; essai < 150; essai += 1) {
-      if (await dansLaPage(`Boolean(${condition})`)) return;
+      if (await dansLaPage(`(async () => Boolean(${condition}))()`)) return;
       await pause(200);
     }
     throw new Error(`Jamais arrivé : ${condition}\n${await dansLaPage('document.body.innerText')}`);
@@ -48,6 +48,12 @@ async function verifier(page) {
   assert.ok((await texte()).includes("C'est toi qui décides"), await texte());
   await dansLaPage("document.getElementById('guide-suite').click()");
   await attendre(`${pret} && document.getElementById('analyser')`);
+
+  // Les photos sont regardées pendant ce temps. Deux images au nom banal sont reconnues à ce qu'elles montrent.
+  await attendre(`${pret} && document.getElementById("voir-Captures d'écran") && document.getElementById('images').textContent === ''`);
+  await dansLaPage("document.getElementById(\"voir-Captures d'écran\").click()");
+  const vues = await dansLaPage("document.querySelector('.volet').textContent");
+  assert.ok(['IMG_0412.png', 'IMG_0413.png', "C'est une capture d'écran"].every((mot) => vues.includes(mot)), vues);
 
   // Mode automatique : refuser un dossier retire ses fichiers, la reprendre les remet.
   assert.ok((await texte()).includes(`${total} fichiers à rangerDans Bureau et Téléchargements`), await texte());
@@ -151,6 +157,14 @@ async function verifier(page) {
 
   // Options : une exception.
   await dansLaPage("document.getElementById('menu-options').click()");
+  // Couper le regard sur les photos : seuls les noms et les dates comptent. Puis le remettre, sans tout regarder à nouveau.
+  const sortesVues = "window.tribio.apercu({}).then((a) => a.deplacements.filter((d) => d.regle.vu).length)";
+  await dansLaPage("document.getElementById('regarder-images').click()");
+  await attendre(`${pret} && !document.getElementById('regarder-images').checked`);
+  assert.equal(await dansLaPage(sortesVues), 0);
+  await dansLaPage("document.getElementById('regarder-images').click()");
+  await attendre(`${pret} && document.getElementById('regarder-images').checked`);
+  await attendre(`(await ${sortesVues}) === 2`);
   await dansLaPage("document.getElementById('couleur-bleu').click()");
   await attendre(`${pret} && document.body.dataset.couleur === 'bleu'`);
   await dansLaPage("document.getElementById('theme-clair').click()");

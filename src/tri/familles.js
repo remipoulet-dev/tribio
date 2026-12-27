@@ -7,6 +7,7 @@ const { raisonDeProteger } = require('./protections');
 const { dossierDeDestination } = require('./destinations');
 const { choisirRegle } = require('./moteur');
 const { THEMES } = require('./themes');
+const { SORTES, sorteDeLImage } = require('./images');
 const { reconnaitrePersonnes } = require('./prenoms');
 const { daterFichiers, anneeScolaire, moisLisible, proches } = require('./dates');
 
@@ -21,6 +22,7 @@ const JOURS_D_UN_EVENEMENT = 31;
 const PHOTOS_POUR_DATER = 10;
 const PHOTOS_POUR_LES_MOIS = 20;
 const FICHIERS_MINIMUM_PAR_DATE = 2;
+const IMAGES_MINIMUM_PAR_SORTE = 2;
 const MOTS_MAXIMUM = 4;
 
 // Mots trop courants pour donner un sens à un dossier.
@@ -247,14 +249,35 @@ function decouperSiLongue(famille) {
   return decoupee.length > 2 ? decoupee : [famille];
 }
 
+// Regroupe les images qui montrent la même chose. Renvoie { familles, restent }.
+function regrouperParSorte(candidats) {
+  const groupes = [...Map.groupBy(candidats, (c) => c.sorte)].filter(([sorte, liste]) => sorte !== null && liste.length >= IMAGES_MINIMUM_PAR_SORTE);
+  const places = new Set(groupes.flatMap(([, liste]) => liste));
+  return {
+    familles: groupes.map(([sorte, liste]) => ({
+      nom: SORTES[sorte].nom, parent: null, base: liste[0].base, prefixe: liste[0].prefixe,
+      membres: liste.map((candidat) => ({ candidat, mot: null, vu: SORTES[sorte].raison, dateSure: candidat.dateSure })),
+    })),
+    restent: candidats.filter((c) => !places.has(c)),
+  };
+}
+
+// Les images sans sujet dans leur nom : captures et dessins ont leur dossier, les photos vont dans leur année.
+function rangerImages(evenements, seules) {
+  const { photos = [], autres = [] } = Object.groupBy(seules, (c) => (c.sorte === null || SORTES[c.sorte].photo ? 'photos' : 'autres'));
+  const { familles, restent } = regrouperParSorte(autres);
+  return [...familles.flatMap(decouperSiLongue), ...rangerPhotos(evenements, [...photos, ...restent])];
+}
+
 /**
- * Les photos : l'année, puis l'événement (« 2025 > Mariage »), et les mois pour les autres si l'année est bien remplie.
- * evenements : familles faites seulement de photos ; seules : photos sans sujet
+ * Les photos : l'année, puis l'événement ou ce qu'on y voit (« 2025 > Mariage », « 2025 > Plage et mer »),
+ * et les mois pour les autres si l'année est bien remplie.
+ * evenements : familles faites seulement de photos ; seules : photos sans sujet dans leur nom
  */
 function rangerPhotos(evenements, seules) {
   const datees = seules.filter((c) => c.date !== null);
   const nombre = evenements.reduce((total, e) => total + e.membres.length, datees.length);
-  if (nombre < PHOTOS_POUR_DATER) return evenements.flatMap(decouperSiLongue);
+  if (nombre < PHOTOS_POUR_DATER) return [...evenements, ...regrouperParSorte(seules).familles].flatMap(decouperSiLongue);
 
   const annees = new Map(); // « Photos|2025 » → { base, prefixe, annee, seules, evenements }
   const ouvrir = ({ base, prefixe }, annee) => {
@@ -274,7 +297,10 @@ function rangerPhotos(evenements, seules) {
 
   return [
     ...restent.flatMap(decouperSiLongue),
-    ...[...annees.values()].sort((a, b) => a.annee - b.annee).flatMap(({ base, prefixe, annee, seules: libres, evenements: dedans }) => {
+    ...regrouperParSorte(seules.filter((c) => c.date === null)).familles,
+    ...[...annees.values()].sort((a, b) => a.annee - b.annee).flatMap(({ base, prefixe, annee, seules: deLAnnee, evenements: nommes }) => {
+      const { familles: vues, restent: libres } = regrouperParSorte(deLAnnee);
+      const dedans = [...nommes, ...vues];
       if (libres.length < FICHIERS_MINIMUM_PAR_DATE && dedans.length === 0) return [];
       const famille = {
         nom: String(annee), parent: null, base, prefixe, parDate: true, membres: libres.map((candidat) => ({ candidat, mot: null, dateSure: candidat.dateSure })),
@@ -297,11 +323,12 @@ function sujetDeLaRegle({ destination, regle }) {
 
 /**
  * Renvoie une liste de propositions : [{ id, nom, parent, base, prefixe, parDate, parRegle,
- *   membres: [{ fichier, mot, dateSure, impose }] }]
+ *   membres: [{ fichier, mot, vu, dateSure, impose }] }]
  * « parent » : l'identifiant du dossier qui contient ce sous-dossier, ou null. Ce dossier est aussi dans la liste,
  *   même quand tous ses fichiers vont dans des sous-dossiers.
- * « mot » : ce qui a fait reconnaître le fichier, ou null s'il n'y a que sa date.
- * « dateSure » : la date est écrite dans le nom. Sinon c'est celle du fichier, peut-être celle d'un téléchargement.
+ * « mot » : ce qui a fait reconnaître le fichier, ou null s'il n'y a que sa date ou ce que montre l'image.
+ * « vu » : ce que montre l'image, si c'est ce qui l'a fait reconnaître.
+ * « dateSure » : la date est écrite dans le nom ou dans la photo. Sinon c'est celle du fichier, peut-être celle d'un téléchargement.
  * « parRegle » et « impose » : une règle par mot envoie déjà ces fichiers dans ce dossier. Tribio ajoute seulement
  *   des sous-dossiers : « Factures > 2025 ».
  * « prefixe » : le sous-dossier choisi par l'utilisateur pour ce type, où ranger les photos par année.
@@ -325,6 +352,7 @@ function proposerFamilles({ fichiers, regles, dossiers, nomsDuCompte = [], maint
     candidats.push({
       impose, fichier, mots, simples, texte: simples.join(' '), base: choix.destination?.base ?? null,
       prefixe: choix.destination?.sousDossier ?? '', type: choix.regle?.valeur ?? null,
+      sorte: choix.regle?.valeur === 'Images' ? sorteDeLImage(fichier.nom, fichier.vue) : null,
     });
   }
   const dates = daterFichiers(candidats.map((c) => c.fichier), maintenant);
@@ -341,12 +369,12 @@ function proposerFamilles({ fichiers, regles, dossiers, nomsDuCompte = [], maint
   const parTheme = proposerParTheme(candidats, personnes);
   const sansTheme = sansFamille(candidats, parTheme);
   const parMot = proposerParMotCommun(sansTheme, personnes);
-  const estPhoto = (c) => c.type === 'Images';
-  const { evenements = [], projets = [] } = Object.groupBy(parMot, (f) => (f.membres.every((m) => estPhoto(m.candidat)) ? 'evenements' : 'projets'));
+  const estImage = (c) => c.type === 'Images';
+  const { evenements = [], projets = [] } = Object.groupBy(parMot, (f) => (f.membres.every((m) => estImage(m.candidat)) ? 'evenements' : 'projets'));
   const familles = [
     ...parTheme,
     ...projets.flatMap(decouperSiLongue),
-    ...rangerPhotos(evenements, sansFamille(sansTheme, parMot).filter(estPhoto)),
+    ...rangerImages(evenements, sansFamille(sansTheme, parMot).filter(estImage)),
   ];
 
   const propositions = familles.flatMap(({ nom, parent, base, prefixe = '', parDate = false, parRegle = false, membres }) => {
@@ -355,8 +383,8 @@ function proposerFamilles({ fichiers, regles, dossiers, nomsDuCompte = [], maint
     if (!dossierFinal) return [];
     return [{
       id, nom, parent, base, prefixe, parDate, parRegle,
-      membres: membres.map(({ candidat, mot, dateSure = false }) => ({
-        fichier: candidat.fichier, mot, dateSure, impose: candidat.impose !== null,
+      membres: membres.map(({ candidat, mot, vu = null, dateSure = false }) => ({
+        fichier: candidat.fichier, mot, vu, dateSure, impose: candidat.impose !== null,
       })),
       utile: membres.some((m) => !memeDossier(m.candidat.fichier.dossier, dossierFinal)),
     }];
