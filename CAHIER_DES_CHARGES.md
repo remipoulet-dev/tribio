@@ -62,7 +62,7 @@ Rangement automatique, icône près de l'horloge, lancement avec Windows, tri pa
 - Après chaque étape : mettre à jour SUIVI.md, commit et push.
 - Jamais de push --force, ni de mot de passe, clé ou fichier .env dans Git.
 - Me demander avant de rendre le dépôt public, d'inviter quelqu'un ou de supprimer quelque chose.
-- Recopier ces règles dans CLAUDE.md.
+- Recopier ces règles dans REGLES.md.
 
 ## ÉTAPES
 

@@ -219,3 +219,9 @@ Validé par Rémi le 26 décembre 2026, avec une demande en plus : l'année scol
 - Avant, tout ce qui était décoché disparaissait des propositions. Ces refus notés à tort sont oubliés à la mise à jour, avec les dossiers coupés dans les anciennes versions.
 - L'Historique montre chaque dossier rangé, avec « Annuler ce dossier ». On peut toujours annuler un seul fichier ou tout le rangement.
 - Annuler retire aussi les dossiers créés par Tribio, s'ils sont vides. Ceux d'avant cette version restent : rien ne dit qui les a créés.
+
+## Règles de travail (28 décembre 2026)
+
+- Les règles du projet sont maintenant dans `REGLES.md`. Les lire avant de modifier Tribio.
+- Les enregistrements GitHub sont au nom de Rémi seulement.
+- L'application ne change pas, le numéro de version non plus.
